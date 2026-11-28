@@ -408,3 +408,4 @@ body.bu-open{overflow:hidden}
 .vmean.good{border-color:var(--ok);background:var(--ok-soft)}.vmean.bad{border-color:var(--bad);background:var(--bad-soft)}.vmean.bad .vslot s{color:var(--bad);font-weight:400;margin-right:4px}
 .vmean:disabled,.vword:disabled{cursor:default}.vmean.good:disabled,.vmean.bad:disabled{opacity:1}
 .conf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.conf button.sel{outline:3px solid var(--teal);outline-offset:1px}
+.vteach{border-left:4px solid var(--teal);padding:4px 0 4px 14px;margin:8px 0 12px}.vteach p{margin:.35em 0}.vword-big{font:800 1.5rem var(--font-display);color:var(--title)}

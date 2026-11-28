@@ -430,23 +430,49 @@ def ped_answer(p, it, mistake=False):
             p.locator('#step .choice', has_text=t).first.click(); p.wait_for_timeout(120)
     return made
 
-def ped_lab(p, size):
-    '''The PED lab: the key-word warm-up, six generated questions answered from the question data (demo mode exposes it), the
-    first negative answer typed without its minus sign, confidence ratings; then a second run with no warm-up and a diagnosed mistake;
-    then the step log in the demo store.'''
-    p.goto(BASE + '/learn/?demo=1#/u/2.6/ped'); p.wait_for_selector('.vwords')
+def ped_warm(p, size, wrong=False):
+    """The PED key-word warm-up: tap each word into its meaning (or swap two, then go through the fix loop)."""
+    p.wait_for_selector('.vwords')
     ok(p.locator('.vword').count() == 4 and p.locator('.vmean').count() == 4, 'PED lab: key-word warm-up with 4 words')
     ok(p.locator('#chk:disabled').count() == 1, 'PED lab warm-up: Check waits until every meaning has a word')
     words = p.locator('.vword').all_inner_texts()
-    # a wrong placement, moved: tap word 1 into word 0's meaning, then put each word in its own meaning
+    chip = lambda w: p.locator('.vword').filter(has_text=re.compile('^' + re.escape(w) + '$'))
     mean_of = lambda w: p.locator('.vmean', has_text=PED_VOCAB[w])
-    p.locator('.vword').filter(has_text=re.compile('^' + re.escape(words[1]) + '$')).click(); mean_of(words[0]).click()
+    chip(words[1]).click(); mean_of(words[0]).click()
     ok(words[1] in mean_of(words[0]).inner_text(), 'PED lab warm-up: tap a word, then a meaning')
-    for w in words:
-        p.locator('.vword').filter(has_text=re.compile('^' + re.escape(w) + '$')).click(); mean_of(w).click()
-    ok(all(w in mean_of(w).inner_text() for w in words), 'PED lab warm-up: a word moves when placed again; each meaning holds one word')
-    if size: shot(p, size, '39-ped-warmup'); no_overflow(p, size + ' ped warm-up')
-    p.click('#chk'); ok('All right' in p.inner_text('#fb'), 'PED lab: warm-up all right'); p.click('#nx')
+    target = {w: w for w in words}
+    if wrong: target[words[0]], target[words[1]] = words[1], words[0]
+    for w in words: chip(w).click(); mean_of(target[w]).click()
+    ok(all(w in mean_of(target[w]).inner_text() for w in words), 'PED lab warm-up: a word moves when placed again; each meaning holds one word')
+    if size and not wrong: shot(p, size, '39-ped-warmup'); no_overflow(p, size + ' ped warm-up')
+    p.click('#chk')
+    if not wrong:
+        ok('All right' in p.inner_text('#fb') and 'skip this warm-up' in p.inner_text('#fb'), 'PED lab: warm-up all right'); p.click('#nx'); return
+    ok('2 of 4 right' in p.inner_text('#fb') and 'fix' in p.inner_text('#fb'), 'PED lab warm-up: two wrong leads to the fix loop, not the questions'); p.click('#nx')
+    fixed, missed_once, seen_again = set(), False, False
+    for _ in range(8):
+        p.wait_for_selector('.vteach'); w = p.inner_text('.vword-big')
+        if 'Look again' in p.inner_text('.card h3'): seen_again = True
+        ok('Meaning' in p.inner_text('.vteach'), f'fix loop: {w} is taught again')
+        if size and not fixed and not missed_once: shot(p, size, '38-ped-fix'); no_overflow(p, size + ' ped fix')
+        p.click('#nx'); p.wait_for_selector('.choices')
+        if not missed_once:
+            p.locator('.choice').filter(has_text=re.compile('^(?!' + re.escape(w) + '$).*$')).first.click(); missed_once = True
+            ok('see it again' in p.inner_text('#fb'), 'fix loop: a wrong answer brings the word back later')
+        else:
+            p.locator('.choice').filter(has_text=re.compile('^' + re.escape(w) + '$')).click(); fixed.add(w)
+            ok('Right' in p.inner_text('#fb'), f'fix loop: {w} right')
+        last = 'Start the PED questions' in p.inner_text('#nx'); p.click('#nx')
+        if last: break
+    ok(fixed == {words[0], words[1]} and seen_again, f'fix loop: both missed words fixed, the re-missed one taught again ({fixed})')
+    p.wait_for_selector('#step h3')
+
+def ped_lab(p, size):
+    """The PED lab: the warm-up with two words wrong and the fix loop, six generated questions answered from the question data
+    (demo mode exposes it), the first negative answer typed without its minus sign, confidence ratings; then a second run with
+    the warm-up all right, a diagnosed mistake, and a shown answer followed by one of the same kind; then the step log."""
+    p.goto(BASE + '/learn/?demo=1#/u/2.6/ped')
+    ped_warm(p, size, wrong=True)
     p.wait_for_selector('#step h3')
     ok('Formula' in p.inner_text('.calc'), 'PED lab: a formula box')
     no_sign_tried = False
@@ -466,8 +492,8 @@ def ped_lab(p, size):
     p.wait_for_selector('text=PED lab done'); ok('6 / 6' in p.inner_text('main'), 'PED lab: 6 / 6')
     p.wait_for_timeout(300)
     # second run: no warm-up (passed), one diagnosed mistake
-    p.click('text=Try again'); p.wait_for_selector('#step h3')
-    ok(p.locator('.vwords').count() == 0, 'PED lab: the warm-up is skipped once passed')
+    p.click('text=Try again')
+    ped_warm(p, None)   # the warm-up comes back: it was not all right first time
     made = None
     for q in range(6):
         p.wait_for_selector('#step h3'); it = p.evaluate('window.__pedItem')
@@ -477,6 +503,23 @@ def ped_lab(p, size):
         p.click('#nx')
         if made: break
     ok(made is not None, 'PED lab: a mistake was tried')
+    # two wrong tries show the answer; the next question is the same kind with new numbers
+    p.wait_for_selector('#step h3'); it = p.evaluate('window.__pedItem')
+    if p.locator('#showsteps').count(): p.click('#showsteps')
+    for _ in range(2):
+        if p.locator('#step .conf button').count(): p.click('#step .conf button[data-c="1"]')
+        if p.locator('#num').count(): p.fill('#num', '987654'); p.click('#chk')
+        else:
+            st = next(x for x in it['steps'] if x['q'] == p.inner_text('#step h3'))
+            t = next(o['t'] for o in st['options'] if o['v'] != st['answer'] and p.locator('#step .choice:not(:disabled)', has_text=o['t']).count())
+            p.locator('#step .choice:not(:disabled)', has_text=t).first.click()
+        p.wait_for_timeout(120)
+    ok('next question is one like it' in p.inner_text('#step'), 'PED lab: two wrong tries show the worked answer')
+    p.click('#nx'); p.wait_for_timeout(200)
+    if p.locator('text=Strategy card').count(): ok(True, 'PED lab: two misses in a row bring the strategy card'); p.click('text=Got it')
+    p.wait_for_selector('#step h3')
+    it2 = p.evaluate('window.__pedItem')
+    ok(it2['kind'] == it['kind'] and p.locator('#likelast').count() == 1, f'PED lab: then one more {it["kind"]} with new numbers')
     # the step log: flushed to the demo store
     p.evaluate("() => new Promise(r => setTimeout(r, 4500))")
     rows = p.evaluate("() => (JSON.parse(localStorage.getItem('ecl:demo:db')).steps || []).filter(s => s.activity === 'ped')")
