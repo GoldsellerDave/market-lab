@@ -1,30 +1,30 @@
 // Student app, laid out like Checkpoint Quest: navy header with XP, bottom tabs (Home, Units, Review, Games, Me),
 // Home with Today's workout, unit pages with a Mission, and the activities of every built unit (2.4, 2.5).
-import { rpc, token, DEMO, errText, aiMark } from './api.js?v=d157cccb';
-import { $, $$, esc, view, toast, pct, pref, busy, ago } from './ui.js?v=d157cccb';
-import { UNITS, ACTIVITIES, SECTIONS } from './units.js?v=d157cccb';
-import * as E from './engine.js?v=d157cccb';
-import { CONTENT, TRAPS, GLOSSARY, P2_KC } from './content.js?v=d157cccb';
-import { BASELINE, BASELINE_N } from './u1.js?v=d157cccb';
-import { bandOf, BANDS, BAND_NAMES, BASE_UNIT, baselineBand, plainChain, gapsOf, orderScore, marksFor, UP_AFTER } from './bands.js?v=d157cccb';
-import { createPPC } from './ppc.js?v=d157cccb';
-import * as S from './sound.js?v=d157cccb';
-import * as EM from './eengine.js?v=d157cccb';
-import { EBANK, EREADY } from './ebank.js?v=d157cccb';
-import * as Cel from './celebrate.js?v=d157cccb';
-import { SCEN_BY_UNIT, scenAct, CAST, SCEN_CAST, SORT_EXAMPLE } from './u1s.js?v=d157cccb';
-import { scene } from './scenes.js?v=d157cccb';
-import { SHIFTS } from './u25.js?v=d157cccb';
-import { SHIFT_EVENTS as SHIFT_EVENTS2 } from './u2.js?v=d157cccb';
-import { genEq, nextEqKind, LEARN_MARKET } from './u24.js?v=d157cccb';
-import { genPed, nextPedKind, fmt as pfmt, PED_BLOCK, PED_DIAG, diagnosePed, PED_VERSION, PED_VOCAB } from './u26.js?v=d157cccb';
-import * as L from './log.js?v=d157cccb';
-import { PED_SHAPES, pedCurveSVG, REV_GOODS, revenueSVG, revM } from './peddia.js?v=d157cccb';
-import { createDiagram } from './diagram.js?v=d157cccb';
-import { createCurve } from './curve.js?v=d157cccb';
-import { PAPERS, PAPER_KEYS, paperHome, paperRun, paperName } from './papers.js?v=d157cccb';
-import { icon, tile } from './icons.js?v=d157cccb';
-import { mission as missionOf, checkBest as checkBestOf, CHECK_PASS, checkN, BADGE } from './mission.js?v=d157cccb';
+import { rpc, token, DEMO, errText, aiMark } from './api.js?v=93780f0c';
+import { $, $$, esc, view, toast, pct, pref, busy, ago } from './ui.js?v=93780f0c';
+import { UNITS, ACTIVITIES, SECTIONS } from './units.js?v=93780f0c';
+import * as E from './engine.js?v=93780f0c';
+import { CONTENT, TRAPS, GLOSSARY, P2_KC } from './content.js?v=93780f0c';
+import { BASELINE, BASELINE_N } from './u1.js?v=93780f0c';
+import { bandOf, BANDS, BAND_NAMES, BASE_UNIT, baselineBand, plainChain, gapsOf, orderScore, marksFor, UP_AFTER } from './bands.js?v=93780f0c';
+import { createPPC } from './ppc.js?v=93780f0c';
+import * as S from './sound.js?v=93780f0c';
+import * as EM from './eengine.js?v=93780f0c';
+import { EBANK, EREADY } from './ebank.js?v=93780f0c';
+import * as Cel from './celebrate.js?v=93780f0c';
+import { SCEN_BY_UNIT, scenAct, CAST, SCEN_CAST, SORT_EXAMPLE } from './u1s.js?v=93780f0c';
+import { scene } from './scenes.js?v=93780f0c';
+import { SHIFTS } from './u25.js?v=93780f0c';
+import { SHIFT_EVENTS as SHIFT_EVENTS2 } from './u2.js?v=93780f0c';
+import { genEq, nextEqKind, LEARN_MARKET } from './u24.js?v=93780f0c';
+import { genPed, nextPedKind, fmt as pfmt, PED_BLOCK, PED_DIAG, diagnosePed, PED_VERSION, PED_VOCAB } from './u26.js?v=93780f0c';
+import * as L from './log.js?v=93780f0c';
+import { PED_SHAPES, pedCurveSVG, REV_GOODS, revenueSVG, revM } from './peddia.js?v=93780f0c';
+import { createDiagram } from './diagram.js?v=93780f0c';
+import { createCurve } from './curve.js?v=93780f0c';
+import { PAPERS, PAPER_KEYS, paperHome, paperRun, paperName } from './papers.js?v=93780f0c';
+import { icon, tile } from './icons.js?v=93780f0c';
+import { mission as missionOf, checkBest as checkBestOf, CHECK_PASS, checkN, BADGE } from './mission.js?v=93780f0c';
 const mission = (u, hist = history) => missionOf(u, hist), checkBest = (u, hist = history) => checkBestOf(u, hist);
 
 let me = null, history = [], U = '2.5';
@@ -823,7 +823,7 @@ function eqm(run = newRun('eqm', 6)) {
         b.classList.add('wrong'); b.disabled = true; wrong(o.trap); }));
     } else {
       el.innerHTML = `<h3>${esc(st.q)}</h3><div class="numrow"><input id="num" inputmode="numeric" aria-label="Your answer"><span>${esc(st.unit)}</span></div><button id="chk" style="width:100%;margin-top:10px">Check</button>`;
-      const check = () => { const v = $('#num').value; if (!v.trim()) return; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num').select(); } };
+      const check = () => { const v = $('#num').value; if (!v.trim()) return; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num')?.select(); } };
       $('#chk').onclick = check; $('#num').onkeydown = e => { if (e.key === 'Enter') check(); }; $('#num').focus();
     }
   };
@@ -871,18 +871,57 @@ function pedWarm(run) {
   }));
   draw();
   $('#chk').onclick = () => {
-    checked = true; let right = 0;
-    pick.forEach((v, w) => { const m = Object.keys(place).find(k => place[k] === w), ok = +m === w; right += ok;
+    checked = true; const missed = [];
+    pick.forEach((v, w) => { const m = Object.keys(place).find(k => place[k] === w), ok = +m === w; if (!ok) missed.push(w);
       logAns({ activity: 'ped', item_id: 'ped-vocab', step: v.w, item: v, kc: [v.kc], outcome: ok ? 'correct' : 'incorrect', response: pick[+m].d, diagnosis: ok ? undefined : 'vocab', level: 0 }); });
     $$('.vmean').forEach(b => { const m = +b.dataset.m, ok = place[m] === m; b.classList.add(ok ? 'good' : 'bad'); b.disabled = true;
       if (!ok) $('.vslot', b).innerHTML = `<s>${esc(pick[place[m]].w)}</s> ${esc(pick[m].w)}`; });
     $$('.vword').forEach(b => (b.disabled = true));
-    if (right === pick.length) run.meta = { ...(run.meta || {}), vocab: true };
     $('#chk').remove();
-    $('#fb').innerHTML = `<div class="fb ${right === pick.length ? 'ok' : 'no'}"><b>${right === pick.length ? 'All right! ⭐' : `${right} of ${pick.length} right. The right words are shown.`}</b>${right === pick.length ? 'You will skip this warm-up next time.' : 'Read them once more. The warm-up comes back next time.'}</div>
-      <button id="nx" style="width:100%">Start the PED questions →</button>`;
-    $('#nx').onclick = () => { run.warmed = true; ped(run); }; $('#nx').focus();
+    if (!missed.length) {
+      run.meta = { ...(run.meta || {}), vocab: true };
+      $('#fb').innerHTML = `<div class="fb ok"><b>All right! ⭐</b>You will skip this warm-up next time.</div><button id="nx" style="width:100%">Start the PED questions →</button>`;
+      $('#nx').onclick = () => { run.warmed = true; ped(run); }; return $('#nx').focus();
+    }
+    $('#fb').innerHTML = `<div class="fb no"><b>${pick.length - missed.length} of ${pick.length} right.</b>Let's fix ${missed.length === 1 ? 'that word' : `those ${missed.length} words`} before the PED questions.</div>
+      <button id="nx" style="width:100%">Fix ${missed.length === 1 ? 'it' : 'them'} →</button>`;
+    $('#nx').onclick = () => vocabFix(run, pick, missed); $('#nx').focus();
   };
+}
+// The intervention loop for missed key words: teach the word again (meaning, example, Vietnamese at A1), then check it with a
+// new question. A word missed again is taught again and comes back after the others (spacing). After three misses the answer
+// is shown and the student moves on, so no one is stuck (wheel-spinning); the warm-up comes back next time.
+function vocabFix(run, pick, missed) {
+  const queue = [...missed], tries = {}, stuck = [];
+  const teach = (w, again) => {
+    const v = pick[w], g = GLOSSARY[v.w] || {};
+    stepStart();
+    view(`${runHead(run, 'Warm-up')}<div class="card"><h3>${again ? 'Look again' : 'Learn this word'}</h3>
+      <div class="vteach"><p class="vword-big">${esc(v.w)}</p><p><b>Meaning:</b> ${esc(g.def || v.d)}</p>${g.ex ? `<p><b>Example:</b> ${esc(g.ex)}</p>` : ''}
+      ${viOn() && g.vi ? `<p class="vi">Tiếng Việt: ${esc(g.vi)}</p>` : ''}</div>
+      <p class="note">${queue.length > 1 ? `${queue.length} words to fix.` : 'Last word to fix.'}</p><button id="nx" style="width:100%">Check me →</button></div>`);
+    $('#nx').onclick = () => ask(w); $('#nx').focus();
+  };
+  const ask = w => {
+    const v = pick[w], opts = E.shuffle(pick.map((_, k) => k));
+    stepStart(); used('reteach');
+    view(`${runHead(run, 'Warm-up')}<div class="card"><h3>Which word means this?</h3><p class="event">${esc(v.d)}</p>
+      <div class="choices two">${opts.map(k => `<button class="choice" data-k="${k}">${esc(pick[k].w)}</button>`).join('')}</div><div id="fb" aria-live="polite"></div></div>`);
+    $$('.choice').forEach(b => (b.onclick = () => {
+      const k = +b.dataset.k, ok = k === w; tries[w] = (tries[w] || 0) + 1;
+      logAns({ activity: 'ped', item_id: 'ped-vocab', step: v.w, item: v, kc: [v.kc], attempt: tries[w] + 1, outcome: ok ? 'correct' : 'incorrect', response: pick[k].w, diagnosis: ok ? undefined : 'vocab', level: 0 });
+      $$('.choice').forEach(x => { x.disabled = true; if (+x.dataset.k === w) x.classList.add('right'); });
+      if (!ok) b.classList.add('wrong');
+      queue.shift();
+      if (!ok && tries[w] < 3) queue.push(w); else if (!ok) stuck.push(w);
+      const last = !queue.length;
+      $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? 'Right! ⭐' : tries[w] < 3 ? `Not yet. It is “${esc(v.w)}”. You will see it again.` : `It is “${esc(v.w)}”. Your teacher will help with this one.`}</b></div>
+        <button id="nx" style="width:100%">${last ? 'Start the PED questions →' : 'Next →'}</button>`;
+      $('#nx').onclick = () => (last ? done() : !ok && queue[0] === w ? teach(w, true) : tries[queue[0]] ? teach(queue[0], true) : teach(queue[0], false)); $('#nx').focus();
+    }));
+  };
+  const done = () => { run.warmed = true; if (stuck.length) run.meta = { ...(run.meta || {}), vocabStuck: stuck.map(w => pick[w].w) }; ped(run); };
+  teach(queue[0], false);
 }
 function ped(run = newRun('ped', 6)) {
   wide(true);
@@ -891,7 +930,9 @@ function ped(run = newRun('ped', 6)) {
   if (run.i >= run.n) return finish(run, 'PED lab', () => ped());
   run.k ||= {};
   const lvl = run.lad.level, n = (run.k[lvl] = (run.k[lvl] || 0) + 1);
-  const it = genPed(nextPedKind(lvl, n - 1 + (run.i % 2)), Math.floor(Math.random() * 2 ** 31));
+  // after a shown answer, one more of the same kind with new numbers (worked example, then a problem like it)
+  const likeLast = run.again; run.again = null;
+  const it = genPed(likeLast || nextPedKind(lvl, n - 1 + (run.i % 2)), Math.floor(Math.random() * 2 ** 31));
   const faded = !!it.fade && arm('fade') === 'A' && pedFluent(it.kind);
   const rec = { id: it.id, seed: it.seed, level: it.level, first_try: true, trap: null, ok: false, faded };
   if (DEMO) window.__pedItem = it;   // lets the automated tests read the generated question (demo mode only)
@@ -900,6 +941,7 @@ function ped(run = newRun('ped', 6)) {
   let order = it.steps.map((_, j) => j).filter(j => !faded || !it.fade.includes(j)), si = 0, tries = 0, conf = null;
   view(`${runHead(run, 'Question')}<div class="card"><div class="small muted">Market: <b>${esc(it.good)}</b></div>${it.lines.map(l => `<p class="event">${esc(l)}</p>`).join('')}
     ${it.table ? pedTable(it) : ''}${calcBox(it.calc)}
+    ${likeLast ? '<p class="note" id="likelast">🔁 One more like the last one, with new numbers. Use the steps you just read.</p>' : ''}
     ${faded ? '<p class="note" id="fadenote">You have solved these before, so the first steps are left to you. <button class="linkbtn" id="showsteps">Show me the steps</button></p>' : ''}
     <ul class="done-steps" id="done"></ul><div id="step"></div><div id="fb" aria-live="polite"></div></div>`);
   stepStart();
@@ -928,8 +970,8 @@ function ped(run = newRun('ped', 6)) {
     stepT0 = Date.now();
   };
   const reveal = () => {
-    rec.revealed = true; rec.ok = false; $('#fb').innerHTML = '';
-    $('#step').innerHTML = `<div class="fb tip"><b>Here is the answer. Read it, then try the next one.</b><ol class="worked">${order.slice(si).map(j => it.steps[j]).map(st => `<li>${esc(st.q)} <b>${esc(pedAnswer(st))}</b><br><span class="muted">${esc(st.why)}</span></li>`).join('')}</ol></div>${trapBox(rec.trap)}${nextBtn()}`;
+    rec.revealed = true; rec.ok = false; $('#fb').innerHTML = ''; run.again = it.kind;
+    $('#step').innerHTML = `<div class="fb tip"><b>Here is the answer. Read it: the next question is one like it.</b><ol class="worked">${order.slice(si).map(j => it.steps[j]).map(st => `<li>${esc(st.q)} <b>${esc(pedAnswer(st))}</b><br><span class="muted">${esc(st.why)}</span></li>`).join('')}</ol></div>${trapBox(rec.trap)}${nextBtn()}`;
     bindNext();
   };
   const wrong = (trap, diag) => {
@@ -971,7 +1013,7 @@ function ped(run = newRun('ped', 6)) {
           return right(st.anySign ? '' : st.unit === '' ? `Remember the minus sign: PED is ${pfmt(st.answer)}, because price and quantity demanded move in opposite directions.`
           : st.answer < 0 ? `Remember the sign: it is a fall, so the change is ${pfmt(st.answer)}%.` : `It is a rise, so the change is +${pfmt(st.answer)}${st.unit === '%' ? '%' : ''} (no minus sign).`); }
         const d = diagnosePed(st, v); log('incorrect', v, d || st.trap);
-        wrong(st.trap, d); $('#num').select();
+        wrong(st.trap, d); $('#num')?.select();
       };
       $('#chk').onclick = check; $('#num').onkeydown = e => { if (e.key === 'Enter') check(); }; if (!lock) $('#num').focus();
     }
@@ -1441,7 +1483,7 @@ function ppcRun(run = newRun('ppc', 6)) {
       $$('.choice', el).forEach(btn => (btn.onclick = () => { const o = opts[+btn.dataset.k]; if (o.v === st.answer) return right(); btn.classList.add('wrong'); btn.disabled = true; wrong(o.trap); }));
     } else {
       el.innerHTML = `<h3>${esc(st.q)}</h3><div class="numrow"><input id="num" inputmode="numeric" aria-label="Your answer"><span>${esc(st.unit)}</span></div><button id="chk" style="width:100%;margin-top:10px">Check</button>`;
-      const check = () => { const v = $('#num').value; if (!v.trim()) return; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num').select(); } };
+      const check = () => { const v = $('#num').value; if (!v.trim()) return; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num')?.select(); } };
       $('#chk').onclick = check; $('#num').onkeydown = e => { if (e.key === 'Enter') check(); }; $('#num').focus();
     }
   };
