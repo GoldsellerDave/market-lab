@@ -577,6 +577,42 @@ VI_ON = [True]
 POS = []
 DONE = set()
 
+def research_page(p, size):
+    """The step log across all demo students, then the admin Research page: load, every tab, the DataShop file."""
+    p.wait_for_timeout(4600)   # the logger sends its queue after 4 s
+    steps = p.evaluate("() => JSON.parse(localStorage.getItem('ecl:demo:db')).steps || []")
+    acts = sorted({s['activity'] for s in steps})
+    for a in ('baseline', 'mcq', 'scen', 'p2', 'ppc', 'build', 'ped'):
+        ok(a in acts, f'step log: {a} logged ({acts})')
+    ok(all(s.get('kc') for s in steps), f"step log: every row has a KC (missing: {sorted({s['activity'] + ':' + s['item_id'] for s in steps if not s.get('kc')})[:6]})")
+    ok(all(s.get('kc_version') == 1 for s in steps), 'step log: every row has the skill-map version')
+    hints = [s for s in steps if s['outcome'] == 'hint']
+    ok(any(h['help'] and h['help'][0] in ('hint', 'calc_hint', 'vi', 'glossary', 'audio', 'steps') for h in hints), 'step log: help requests are rows of their own')
+    ok(any(h['help'] == ['explained'] for h in hints), 'step log: shown answers are logged as bottom-out hints')
+    scen = [s for s in steps if s['activity'] == 'scen']
+    ok(scen and all(re.match(r'^([a-z0-9-]+-[a-z0-9]{3}|x)$', s['step']) for s in scen), f"step log: scenario steps have stable names ({sorted({s['step'] for s in scen})[:4]})")
+    p.goto(BASE + '/learn/teacher.html?demo=1'); p.wait_for_selector('#u, .tabs')
+    if p.locator('#u').count(): p.fill('#u', 'teacher'); p.fill('#p', 'demo'); p.click('form button'); p.wait_for_selector('.tabs')
+    p.wait_for_selector('#rsch'); p.click('#rsch'); p.wait_for_selector('#rl')
+    ok('Research' in p.inner_text('h1'), 'research page opens for the admin')
+    p.click('#rl'); p.wait_for_selector('[data-rt="overview"]', timeout=20000)
+    ok(re.search(r'\d+ steps \(\d+ transactions\) from [3-9] students', p.inner_text('#rs')) is not None, f"research: data loaded ({p.inner_text('#rs')})")
+    ok('Every step has a skill tag' in p.inner_text('#rpane'), 'research: every step tagged, history included')
+    if size: shot(p, size, '46-research'); no_overflow(p, size + ' research overview')
+    for t in ('curves', 'items', 'bkt', 'afm'):
+        p.click(f'[data-rt="{t}"]'); p.wait_for_timeout(200)
+        ok(p.locator('#rpane table.grid').count() >= 1, f'research: {t} table')
+    ok('coarse' in p.inner_text('#rpane'), 'research: the coarse skill map is compared')
+    p.click('[data-rt="export"]')
+    with p.expect_download() as dl: p.click('#dl')
+    path = dl.value.path(); txt = open(path, encoding='utf-8').read(); lines = txt.rstrip('\n').split('\n'); head = lines[0].split('\t')
+    ok(dl.value.suggested_filename.startswith('ecologic-datashop-'), 'research: DataShop file named')
+    for h in ('Anon Student Id', 'Session Id', 'Time', 'Problem Name', 'Step Name', 'Attempt At Step', 'Outcome', 'KC (Default)', 'KC (coarse)', 'Opportunity (Default)', 'Help Level'):
+        ok(h in head, f'DataShop column {h}')
+    ok(len(lines) > 50 and all(len(l.split('\t')) == len(head) for l in lines[1:]), f'DataShop file: {len(lines) - 1} rows, all complete')
+    ok('HINT_REQUEST' in txt and 'demo-0' not in txt and 'Demo ' not in txt, 'DataShop file: hint rows, no names or usernames')
+    p.click('#back'); p.wait_for_selector('.stats'); ok(p.locator('.stats').count() == 1, 'research: back to the class dashboard')
+
 def run(p, size):
     p.goto(BASE + '/learn/?demo=1'); p.evaluate('localStorage.clear()')
     student(p, 'demo-01')
@@ -631,6 +667,7 @@ def run(p, size):
     scen_round(p, '1.3', None, explain=True)
     s2_round(p, size)
     logout(p)
+    research_page(p, size)
 
 with sync_playwright() as pw:
     b = pw.chromium.launch()

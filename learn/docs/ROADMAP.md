@@ -46,11 +46,15 @@ partner schools.
 | Step | Status |
 |---|---|
 | Plan, research and data spec saved in the repo with a directive in CLAUDE.md | done |
-| Step-level event log `ec_steps` with IRT fields, token-checked `ec_log_steps`; `js/log.js` queues rows offline | done in the app; `schema_steps.sql` to be run in Supabase (rows wait in the browser until then) |
-| Skill map: items and steps tagged with concept-engine blocks; maths / concept / English dimensions | done for Paper 1, scenarios, Paper 2 practice, PED lab (`kcOf`, `P2_KC`, `PED_BLOCK`, `KC_DIM`); exam papers next |
+| Step-level event log `ec_steps` with IRT fields, token-checked `ec_log_steps`; `js/log.js` queues rows offline, each row tied to its own sign-in | done (live since 28 Nov 2026) |
+| Skill map: items and steps tagged with concept-engine blocks; maths / concept / English dimensions; skill-map version on every row | done for every item in the app (`kcOf`, `kcFor` in `js/kcmap.js`, `P2_KC`, `PED_BLOCK`, `KC_DIM`, `KC_VERSION`) |
 | PED lab: mistake diagnosis (6 named mistakes + dropped sign), fading after two right-first-time solutions, key-word warm-up, confidence ratings, experiment arms ready | done |
 | Log Paper 1 (practice, checkpoint, review), scenarios, Paper 2 builder, PED lab | done |
-| Log data response, learn cards, Build it up, exam papers, other practice games; teacher export of the log | next |
+| Log every try in the 2.4/2.5/1.4 games (equilibrium finder, shift detective, PPC explorer), Build it up, exam papers, baseline, data response; hint requests and shown answers as rows of their own; stable scenario step names | done (learn cards have no answers to log) |
+| Earlier answers (since 3 Nov 2026) unpacked for research (`ec_hist_steps`) | done; `schema_research.sql` to be run |
+| Admin Research page: DataShop export, learning curves, item statistics, BKT, AFM with a coarse baseline map; alternative skill maps; anonymous ids with a secret salt | done; `schema_research.sql` to be run |
+| Experiment groups table (`ec_conditions`), read by the app at sign-in | built; assigning students is a decision for David |
+| Server-side marking (correctness decided by the server, not the browser) | later (commercial list) |
 | **Private repo** (answers and pilot tests must not be public) | decision for David (cost) |
 | **Staging copy** (changes reach students only after checks) | decision for David (cost) |
 | Supabase Pro with backups; error monitoring | decision for David (cost) |

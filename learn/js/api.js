@@ -1,6 +1,6 @@
 // Every database call goes through rpc(): Supabase ec_* functions, or a demo store in this browser
 // (demo mode: ?demo=1, or no Supabase settings in ../config.js). Demo logins: demo-01 / 1234, teacher / demo.
-import { xpTotals } from './engine.js?v=93780f0c';
+import { xpTotals } from './engine.js?v=40f10be7';
 const CFG = window.MARKET_CONFIG || {};
 const PARAMS = new URLSearchParams(location.search);
 export const DEMO = PARAMS.has('demo') || !String(CFG.supabaseUrl || '').trim();
@@ -107,6 +107,33 @@ function demo(fn, a) {
       const kept = rows.filter(r => r && r.item_id && ok.includes(r.outcome)).map(r => ({ ...r, user_id: u.id, class_code: u.class_code, created_at: now }));
       d.steps.push(...kept); if (d.steps.length > 5000) d.steps = d.steps.slice(-5000); out = kept.length; break; }
     case 'ec_t_steps': { teacher(); const c = cls(a.p_code); out = (d.steps || []).filter(s => s.class_code === c.code).slice().reverse(); break; }
+    case 'ec_my_condition': { me(); out = ''; break; }
+    case 'ec_admin_kc_models': { const t = teacher(); if (!t.is_admin) throw new Error('admins-only');
+      out = [{ id: 'coarse', name: 'One skill per unit', note: 'Built in: each step tagged with its syllabus unit.', map: [] }]; break; }
+    case 'ec_admin_steps': { const t = teacher(); if (!t.is_admin) throw new Error('admins-only');
+      // The same rows as the SQL function: logged steps, plus earlier answers before each student's first logged step of that activity
+      const anonOf = id => 'S' + [...String(id)].reduce((h, c) => (Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261).toString(16).padStart(12, '0').slice(0, 12);
+      const studs = d.users.filter(u => u.role === 'student' && (a.p_test || !u.is_test)).map(u => ({ u, anon: anonOf(u.id) }))
+        .filter(x => x.anon > (a.p_after || '')).sort((x, y) => (x.anon < y.anon ? -1 : 1)), lim = Math.max(1, Math.min(a.p_students || 25, 100)), pick = studs.slice(0, lim);
+      const rows = [];
+      for (const { u, anon } of pick) {
+        const logs = (d.steps || []).filter(s => s.user_id === u.id), first = {};
+        logs.forEach(s => { const tt = s.client_t || s.created_at; if (!first[s.activity] || tt < first[s.activity]) first[s.activity] = tt; });
+        logs.forEach((s, i) => rows.push({ anon, t: s.client_t || s.created_at, o: i, r: [anon, s.client_t || s.created_at, s.session_id, 'log', s.class_code, s.unit, s.activity, s.mode || 'practice', s.item_id,
+          s.item_version || '', s.step || '', s.template || null, s.kc || [], s.kc_version ?? null, s.attempt || 1, s.outcome, s.score ?? null, s.max_score ?? null, s.response ?? null,
+          s.diagnosis ?? null, s.help || [], s.band ?? null, s.confidence ?? null, s.duration_ms ?? null, s.level ?? null, s.condition || '', !!u.is_test] }));
+        d.attempts.filter(x => x.user_id === u.id).forEach(x => {
+          const act = String(x.activity).startsWith('sc-') ? 'scen' : x.activity, list = (x.answers || []).filter(e => e && e.first_try !== undefined && e.id && e.id !== 'meta');
+          if (first[act] && x.created_at >= first[act]) return;
+          list.forEach((e, k) => { const tt = new Date(Date.parse(x.created_at) - (list.length - 1 - k) * 1000).toISOString();
+            rows.push({ anon, t: tt, o: 1e6 + x.id * 1000 + k, r: [anon, tt, 'a' + x.id, 'hist', x.class_code, x.unit, act,
+              ['p1a', 'p1b', 'p2a', 'p2b'].includes(act) ? 'exam' : act === 'check' || act === 'baseline' ? 'checkpoint' : act === 'review' ? 'review' : 'practice',
+              e.id, '', '', x.activity, [], null, 1, e.first_try ? 'correct' : e.score > 0 ? 'partial' : 'incorrect', e.score ?? null, e.marks ?? null,
+              e.pick ?? e.text ?? null, e.trap ?? null, e.revealed ? ['explained'] : e.hinted ? ['hint'] : [], null, null, null, e.level ?? null, '', !!u.is_test] }); });
+        });
+      }
+      rows.sort((x, y) => (x.anon < y.anon ? -1 : x.anon > y.anon ? 1 : x.t < y.t ? -1 : x.t > y.t ? 1 : x.o - y.o));
+      out = { rows: rows.map(x => x.r), next: pick.length === lim ? pick[pick.length - 1].anon : null }; break; }
     case 'ec_history': { const u = me(); out = d.attempts.filter(x => x.user_id === u.id); break; }
     case 'ec_t_classes': { const t = teacher(); out = d.classes.filter(c => c.teacher_id === t.id || t.is_admin).map(c => ({ ...c, vi_a1: c.vi_a1 !== false, students: d.users.filter(u => u.class_code === c.code && u.role === 'student').length })); break; }
     case 'ec_t_add_class': { const t = teacher(), code = String(a.p_code).trim().toLowerCase(); if (!/^[a-z0-9]{2,12}$/.test(code)) throw new Error('bad-class-code'); if (d.classes.some(c => c.code === code)) throw new Error('class-exists');

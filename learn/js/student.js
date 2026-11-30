@@ -1,30 +1,31 @@
 // Student app, laid out like Checkpoint Quest: navy header with XP, bottom tabs (Home, Units, Review, Games, Me),
 // Home with Today's workout, unit pages with a Mission, and the activities of every built unit (2.4, 2.5).
-import { rpc, token, DEMO, errText, aiMark } from './api.js?v=93780f0c';
-import { $, $$, esc, view, toast, pct, pref, busy, ago } from './ui.js?v=93780f0c';
-import { UNITS, ACTIVITIES, SECTIONS } from './units.js?v=93780f0c';
-import * as E from './engine.js?v=93780f0c';
-import { CONTENT, TRAPS, GLOSSARY, P2_KC } from './content.js?v=93780f0c';
-import { BASELINE, BASELINE_N } from './u1.js?v=93780f0c';
-import { bandOf, BANDS, BAND_NAMES, BASE_UNIT, baselineBand, plainChain, gapsOf, orderScore, marksFor, UP_AFTER } from './bands.js?v=93780f0c';
-import { createPPC } from './ppc.js?v=93780f0c';
-import * as S from './sound.js?v=93780f0c';
-import * as EM from './eengine.js?v=93780f0c';
-import { EBANK, EREADY } from './ebank.js?v=93780f0c';
-import * as Cel from './celebrate.js?v=93780f0c';
-import { SCEN_BY_UNIT, scenAct, CAST, SCEN_CAST, SORT_EXAMPLE } from './u1s.js?v=93780f0c';
-import { scene } from './scenes.js?v=93780f0c';
-import { SHIFTS } from './u25.js?v=93780f0c';
-import { SHIFT_EVENTS as SHIFT_EVENTS2 } from './u2.js?v=93780f0c';
-import { genEq, nextEqKind, LEARN_MARKET } from './u24.js?v=93780f0c';
-import { genPed, nextPedKind, fmt as pfmt, PED_BLOCK, PED_DIAG, diagnosePed, PED_VERSION, PED_VOCAB } from './u26.js?v=93780f0c';
-import * as L from './log.js?v=93780f0c';
-import { PED_SHAPES, pedCurveSVG, REV_GOODS, revenueSVG, revM } from './peddia.js?v=93780f0c';
-import { createDiagram } from './diagram.js?v=93780f0c';
-import { createCurve } from './curve.js?v=93780f0c';
-import { PAPERS, PAPER_KEYS, paperHome, paperRun, paperName } from './papers.js?v=93780f0c';
-import { icon, tile } from './icons.js?v=93780f0c';
-import { mission as missionOf, checkBest as checkBestOf, CHECK_PASS, checkN, BADGE } from './mission.js?v=93780f0c';
+import { rpc, token, DEMO, errText, aiMark } from './api.js?v=40f10be7';
+import { $, $$, esc, view, toast, pct, pref, busy, ago } from './ui.js?v=40f10be7';
+import { UNITS, ACTIVITIES, SECTIONS } from './units.js?v=40f10be7';
+import * as E from './engine.js?v=40f10be7';
+import { CONTENT, TRAPS, GLOSSARY, P2_KC } from './content.js?v=40f10be7';
+import { BASELINE, BASELINE_N } from './u1.js?v=40f10be7';
+import { bandOf, BANDS, BAND_NAMES, BASE_UNIT, baselineBand, plainChain, gapsOf, orderScore, marksFor, UP_AFTER } from './bands.js?v=40f10be7';
+import { createPPC } from './ppc.js?v=40f10be7';
+import * as S from './sound.js?v=40f10be7';
+import * as EM from './eengine.js?v=40f10be7';
+import { EBANK, EREADY } from './ebank.js?v=40f10be7';
+import * as Cel from './celebrate.js?v=40f10be7';
+import { SCEN_BY_UNIT, scenAct, CAST, SCEN_CAST, SORT_EXAMPLE } from './u1s.js?v=40f10be7';
+import { scene } from './scenes.js?v=40f10be7';
+import { SHIFTS } from './u25.js?v=40f10be7';
+import { SHIFT_EVENTS as SHIFT_EVENTS2 } from './u2.js?v=40f10be7';
+import { genEq, nextEqKind, LEARN_MARKET } from './u24.js?v=40f10be7';
+import { genPed, nextPedKind, fmt as pfmt, PED_BLOCK, PED_DIAG, diagnosePed, PED_VERSION, PED_VOCAB } from './u26.js?v=40f10be7';
+import * as L from './log.js?v=40f10be7';
+import { kcFor, stepName } from './kcmap.js?v=40f10be7';
+import { PED_SHAPES, pedCurveSVG, REV_GOODS, revenueSVG, revM } from './peddia.js?v=40f10be7';
+import { createDiagram } from './diagram.js?v=40f10be7';
+import { createCurve } from './curve.js?v=40f10be7';
+import { PAPERS, PAPER_KEYS, paperHome, paperRun, paperName } from './papers.js?v=40f10be7';
+import { icon, tile } from './icons.js?v=40f10be7';
+import { mission as missionOf, checkBest as checkBestOf, CHECK_PASS, checkN, BADGE } from './mission.js?v=40f10be7';
 const mission = (u, hist = history) => missionOf(u, hist), checkBest = (u, hist = history) => checkBestOf(u, hist);
 
 let me = null, history = [], U = '2.5';
@@ -68,7 +69,21 @@ const today = () => vnDay(new Date().toISOString());
 const QK = DEMO ? 'ecl:demo:pending' : 'ecl:pending';
 const readQ = () => { try { return JSON.parse(localStorage.getItem(QK)) || []; } catch { return []; } };
 const writeQ = q => { try { localStorage.setItem(QK, JSON.stringify(q)); } catch { } };
+// Activities with one answer per question (exam papers, the English baseline, data response) are logged when saved
+const BULK = { p1a: 'exam', p1b: 'exam', p2a: 'exam', p2b: 'exam', p1c: 'exam', p1d: 'exam', p2c: 'exam', p2d: 'exam', baseline: 'checkpoint', data: 'practice' };
+function logBulk(a) {
+  const mode = BULK[a.activity]; if (!mode) return;
+  L.newSession();
+  for (const x of a.answers || []) {
+    if (!x || !x.id || x.id === 'meta' || x.first_try === undefined) continue;
+    const written = x.marks != null;
+    L.logStep({ unit: a.unit, activity: a.activity, mode, item_id: x.id, item: { id: x.id, marks: x.marks }, kc: kcFor(x.id, { trap: x.trap }), level: x.level,
+      outcome: x.first_try ? 'correct' : written && x.score > 0 ? 'partial' : 'incorrect', score: written ? x.score : undefined, max_score: written ? x.marks : undefined,
+      response: x.pick ?? x.text, diagnosis: x.first_try ? undefined : x.trap || undefined, band: C() && C().BANDED ? band() : undefined });
+  }
+}
 async function saveAttempt(a) {
+  logBulk(a);
   history.push({ ...a, created_at: new Date().toISOString() });
   writeQ([...readQ(), a]);
   header();
@@ -95,7 +110,7 @@ function header() {
   S.soundUser(me.username); const on = S.soundOn();
   m.innerHTML = `<span class="pill xp" title="Your XP">${E.xpTotals(history).total} XP</span>${DEMO ? '<span class="pill">Demo</span>' : ''}<button class="pill snd" id="snd" aria-pressed="${on}" aria-label="Sound effects ${on ? 'on' : 'off'}" title="Sound effects ${on ? 'on' : 'off'}">${on ? SOUND_ON : SOUND_OFF}</button><button class="linkbtn" id="out">Sign out</button>`;
   $('#snd').onclick = () => { S.setSound(!S.soundOn()); S.play('ok'); header(); };
-  $('#out').onclick = async () => { try { await rpc('ec_logout', { p_token: token.get() }); } catch { } token.set(null); me = null; history = []; header(); nav(null); go('#/'); };
+  $('#out').onclick = async () => { await L.flush().catch(() => {}); try { await rpc('ec_logout', { p_token: token.get() }); } catch { } token.set(null); me = null; history = []; header(); nav(null); go('#/'); };
 }
 const SOUND_ON = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const SOUND_OFF = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -146,7 +161,7 @@ function login(msg = '') {
         const r = await rpc('ec_login', { p_username: $('#u').value.trim().toLowerCase(), p_secret: $('#p').value.trim() });
         token.set(r.token);
         if (r.role === 'teacher') { location.href = 'teacher.html' + location.search; return; }
-        me = r; history = (await rpc('ec_history', { p_token: r.token })) || [];
+        me = r; history = (await rpc('ec_history', { p_token: r.token })) || []; loadCondition();
         header(); flush();
         if (me.must_change) changePin(true); else go('#/');
       } catch (e) { $('#err').textContent = errText(e); $('#p').value = ''; $('#p').focus(); }
@@ -715,20 +730,27 @@ function shift(run = newRun('shift', 6)) {
   let step = 1;
   const curves = it.curve === 'both' ? ['D', 'S'] : it.curve === 'none' ? [] : [it.curve];
   const choice = { 2: {}, 3: [] }, tries = {};
+  if (run.i === 0 && !run.sess) run.sess = L.newSession();
+  const tb = t => EM.blockOfTrap(t);
+  const slog = (s, f) => logAns({ activity: 'shift', item_id: it.id, step: String(s), item: { e: it.event, c: it.curve, d: it.dir, o: it.out }, level: it.level,
+    kc: [...new Set([...EM.kcOf(it.id), ...(f.diagnosis && tb(f.diagnosis) ? [tb(f.diagnosis)] : [])])], attempt: (tries[s] || 0) + 1, ...f });
   view(`${runHead(run, 'Case')}<div class="card"><div class="small muted">Market: <b>${esc(it.market)}</b></div><p class="event">${esc(it.event)}</p>
     <div class="play-grid"><div class="dgwrap" id="dg"></div><div><div id="step"></div><div id="fb" aria-live="polite"></div></div></div></div>`);
   const dg = createDiagram($('#dg'), { showNew: true });
   const reveal = () => {
+    slog(step, { outcome: 'hint', help: ['explained'], attempt: 3 });
     rec.revealed = true; rec.ok = false; if (it.curve === 'none') dg.along(-1, () => {}, false); else dg.set(it.dir); $('#fb').innerHTML = '';
     $('#step').innerHTML = `<div class="fb tip"><b>Here is the answer. Read it, then try the next case.</b>${answerSteps(it)}</div>${trapBox(rec.trap)}
       <button id="nx" style="width:100%">${run.i + 1 < run.n ? 'Next case' : 'See my results'}</button>`;
     $('#nx').onclick = () => afterItem(run, rec, () => shift(run)); $('#nx').focus();
   };
-  const wrong = s => { rec.first_try = false; rec.wrong.push(s); rec.trap ||= E.shiftTrap(it, s, s === 1 ? choice[1] : choice[s]);
+  const wrong = s => { const tr = E.shiftTrap(it, s, s === 1 ? choice[1] : choice[s]);
+    slog(s, { outcome: 'incorrect', response: JSON.stringify(s === 1 ? choice[1] : choice[s]), diagnosis: tr || undefined });
+    rec.first_try = false; rec.wrong.push(s); rec.trap ||= tr;
     tries[s] = (tries[s] || 0) + 1; if (tries[s] >= 2) return reveal();
     $('#fb').innerHTML = `<div class="fb no"><b>Not yet. Try again.</b>Hint: ${esc(it.hint)}</div>${trapBox(E.shiftTrap(it, s, s === 1 ? choice[1] : choice[s]))}`; };
   const render = () => {
-    $('#fb').innerHTML = '';
+    $('#fb').innerHTML = ''; stepStart();
     const el = $('#step');
     if (step === 1) {
       el.innerHTML = `<h3>Step 1 · Which curve shifts?</h3><div class="choices two">
@@ -736,7 +758,7 @@ function shift(run = newRun('shift', 6)) {
         <button class="choice" data-c="both">Both curves</button><button class="choice" data-c="none">Neither: a movement along a curve</button></div>`;
       $$('[data-c]', el).forEach(b => (b.onclick = () => {
         choice[1] = b.dataset.c;
-        if (E.checkShift(it, 1, b.dataset.c)) { step = curves.length ? 2 : 3; render(); }
+        if (E.checkShift(it, 1, b.dataset.c)) { slog(1, { outcome: 'correct', response: JSON.stringify(b.dataset.c) }); step = curves.length ? 2 : 3; render(); }
         else { b.classList.add('wrong'); b.disabled = true; wrong(1); }
       }));
     } else if (step === 2) {
@@ -747,7 +769,7 @@ function shift(run = newRun('shift', 6)) {
         $$('button', sg).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); choice[2][sg.dataset.curve] = +b.dataset.v;
         $('#chk').disabled = curves.some(c => !choice[2][c]);
       })));
-      $('#chk').onclick = () => { if (E.checkShift(it, 2, choice[2])) { dg.set(it.dir); step = 3; render(); } else wrong(2); };
+      $('#chk').onclick = () => { if (E.checkShift(it, 2, choice[2])) { slog(2, { outcome: 'correct', response: JSON.stringify(choice[2]) }); dg.set(it.dir); step = 3; render(); } else wrong(2); };
     } else if (step === 3) {
       const opts = it.level === 2 ? ANS : ANS.filter(a => a[0] !== 'depends');
       el.innerHTML = `<h3>${curves.length ? 'Step 3' : 'Step 2'} · What happens?</h3>${it.curve === 'none' ? '<p class="small muted">No curve shifts here.</p>' : ''}
@@ -759,6 +781,7 @@ function shift(run = newRun('shift', 6)) {
       })));
       $('#chk').onclick = () => {
         if (!E.checkShift(it, 3, choice[3])) return wrong(3);
+        slog(3, { outcome: 'correct', response: JSON.stringify(choice[3]) });
         rec.ok = true;
         if (it.curve === 'none') dg.along(-1, () => {}, false);
         el.innerHTML = `<div class="fb ok"><b>${rec.first_try ? 'Right first time! ⭐' : 'Solved.'}</b>${esc(it.why)}</div><button id="nx" style="width:100%">${run.i + 1 < run.n ? 'Next case' : 'See my results'}</button>`;
@@ -790,15 +813,22 @@ function eqm(run = newRun('eqm', 6)) {
     <ul class="done-steps" id="done"></ul><div id="step"></div><div id="fb" aria-live="polite"></div></div></div></div>`);
   let dg = null; if (it.y != null) { dg = createDiagram($('#dg')); dg.priceLine(it.y, 'P', true); }   // the gap is named once the student has answered
   let si = 0, tries = 0;
+  if (run.i === 0 && !run.sess) run.sess = L.newSession();
+  const glog = f => { const st = it.steps[si], t = EM.blockOfTrap(f.diagnosis || st.trap);
+    logAns({ activity: 'eqm', item_id: it.id, template: it.id, params: { seed: it.seed }, item_version: 'g1', step: String(si + 1), level: it.level,
+      kc: [...new Set([...EM.kcOf(it.id), ...(t ? [t] : [])])], attempt: tries + 1, ...f }); };
   const nextBtn = () => `<button id="nx" style="width:100%">${run.i + 1 < run.n ? 'Next question' : 'See my results'}</button>`;
   const bindNext = () => { $('#nx').onclick = () => afterItem(run, rec, () => eqm(run)); $('#nx').focus(); };
   const reveal = () => {
+    glog({ outcome: 'hint', help: ['explained'] });
     rec.revealed = true; rec.ok = false; $('#fb').innerHTML = '';
     if (dg) slidePrice(dg, it.y, 0.5);
     $('#step').innerHTML = `<div class="fb tip"><b>Here is the answer. Read it, then try the next one.</b><ol class="worked" start="${si + 1}">${it.steps.slice(si).map(st => `<li>${esc(st.q)} <b>${esc(stepAnswer(st))}</b><br><span class="muted">${esc(st.why)}</span></li>`).join('')}</ol></div>${trapBox(rec.trap)}${nextBtn()}`;
     bindNext();
   };
+  let pendingResp = '';
   const wrong = trap => {
+    glog({ outcome: 'incorrect', response: pendingResp, diagnosis: trap || undefined });
     rec.first_try = false; rec.trap ||= trap || null; tries++;
     if (tries >= 2) return reveal();
     $('#fb').innerHTML = `<div class="fb no"><b>Not yet. Try again.</b>Hint: ${esc(it.hint)}</div>${trapBox(trap)}`;
@@ -806,6 +836,7 @@ function eqm(run = newRun('eqm', 6)) {
   const right = () => {
     const st = it.steps[si];
     $('#done').insertAdjacentHTML('beforeend', `<li>✔ ${esc(st.q)} <b>${esc(stepAnswer(st))}</b></li>`);
+    glog({ outcome: 'correct', response: pendingResp });
     if (dg && (st.answer === 'shortage' || st.answer === 'surplus')) dg.priceLine(it.y, 'P');
     if (dg && (st.answer === 'up' || st.answer === 'down')) slidePrice(dg, it.y, 0.5);
     si++; tries = 0; $('#fb').innerHTML = '';
@@ -817,13 +848,15 @@ function eqm(run = newRun('eqm', 6)) {
   const render = () => {
     const st = it.steps[si], el = $('#step');
     if (st.type === 'choice') {
+      stepStart();
       el.innerHTML = `<h3>${esc(st.q)}</h3><div class="choices ${st.options.length > 3 && st.options.every(o => o.t.length < 14) ? 'two' : ''}">${st.options.map((o, k) => `<button class="choice" data-k="${k}">${esc(o.t)}</button>`).join('')}</div>`;
-      $$('.choice', el).forEach(b => (b.onclick = () => { const o = st.options[+b.dataset.k];
+      $$('.choice', el).forEach(b => (b.onclick = () => { const o = st.options[+b.dataset.k]; pendingResp = o.t;
         if (o.v === st.answer) return right();
         b.classList.add('wrong'); b.disabled = true; wrong(o.trap); }));
     } else {
+      stepStart();
       el.innerHTML = `<h3>${esc(st.q)}</h3><div class="numrow"><input id="num" inputmode="numeric" aria-label="Your answer"><span>${esc(st.unit)}</span></div><button id="chk" style="width:100%;margin-top:10px">Check</button>`;
-      const check = () => { const v = $('#num').value; if (!v.trim()) return; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num')?.select(); } };
+      const check = () => { const v = $('#num').value; if (!v.trim()) return; pendingResp = v; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num')?.select(); } };
       $('#chk').onclick = check; $('#num').onkeydown = e => { if (e.key === 'Enter') check(); }; $('#num').focus();
     }
   };
@@ -965,12 +998,12 @@ function ped(run = newRun('ped', 6)) {
     const st = step(), tb = EM.blockOfTrap(st.trap);
     logAns({ activity: 'ped', item_id: it.id, item_version: PED_VERSION, template: it.kind, step: String(order[si] + 1),
       params: { seed: it.seed, good: it.good, P0: it.P0, P1: it.P1, Q0: it.Q0, Q1: it.Q1, faded: faded && !helpNow.has('steps') },
-      kc: [...new Set([...(tb ? [tb] : []), PED_BLOCK[it.kind]])], level: it.level, attempt: tries + 1, outcome, response, diagnosis,
+      kc: [...new Set([...(tb ? [tb] : []), PED_BLOCK[it.kind]])], level: it.level, attempt: tries + 1, outcome, response, diagnosis, ...(outcome === 'hint' ? { help: ['explained'] } : {}),
       confidence: isLast() && tries === 0 ? conf ?? undefined : undefined });
     stepT0 = Date.now();
   };
   const reveal = () => {
-    rec.revealed = true; rec.ok = false; $('#fb').innerHTML = ''; run.again = it.kind;
+    tries = 2; log('hint'); rec.revealed = true; rec.ok = false; $('#fb').innerHTML = ''; run.again = it.kind;
     $('#step').innerHTML = `<div class="fb tip"><b>Here is the answer. Read it: the next question is one like it.</b><ol class="worked">${order.slice(si).map(j => it.steps[j]).map(st => `<li>${esc(st.q)} <b>${esc(pedAnswer(st))}</b><br><span class="muted">${esc(st.why)}</span></li>`).join('')}</ol></div>${trapBox(rec.trap)}${nextBtn()}`;
     bindNext();
   };
@@ -1216,13 +1249,28 @@ function autoPill(text, b = band()) {
 let helpCount = 0;   // hints and translations used in the current activity
 // Step log (DATA-SPEC.md): the help used and the time since the current step was shown
 let helpNow = new Set(), stepT0 = Date.now();
-const stepStart = () => { helpNow = new Set(); stepT0 = Date.now(); };
-const used = k => helpNow.add(k);
+// Help the student asks for (not help shown by the app) becomes a hint row of its own, logged just before the next answer
+const REQUESTED = ['hint', 'calc_hint', 'steps', 'vi', 'glossary', 'audio'];
+let pendingHelp = [];
+const stepStart = () => { helpNow = new Set(); stepT0 = Date.now(); pendingHelp = []; };
+const used = k => { helpNow.add(k); if (REQUESTED.includes(k) && !pendingHelp.some(p => p.k === k)) pendingHelp.push({ k, t: Date.now() }); return true; };
 // The item's content for its version hash: what the student reads and chooses from
 const itemOf = it => ({ q: it.q || it.stem || '', plain: it.plain || '', options: (it.options || []).map(o => [o.t, o.p || '', o.trap || '']), steps: it.steps ? it.steps.map(x => [x.q, x.answer]) : undefined });
 function logAns(f) {
-  return L.logStep({ unit: U, band: C() && C().BANDED ? band() : undefined, duration_ms: Date.now() - stepT0, help: [...helpNow], ...f });
+  const base = { unit: U, band: C() && C().BANDED ? band() : undefined };
+  let t = stepT0;
+  for (const p of pendingHelp) {
+    L.logStep({ ...base, ...f, outcome: 'hint', help: [p.k], client_t: new Date(p.t).toISOString(), duration_ms: p.t - t,
+      response: undefined, diagnosis: undefined, score: undefined, max_score: undefined, confidence: undefined });
+    t = p.t;
+  }
+  pendingHelp = [];
+  const row = L.logStep({ ...base, duration_ms: Date.now() - t, help: [...helpNow], ...f });
+  stepT0 = Date.now();
+  return row;
 }
+// The answer was shown after the tries ran out: a bottom-out hint (DataShop help level 3)
+const logShown = f => logAns({ ...f, outcome: 'hint', help: ['explained'] });
 function openPill(el) {
   const old = $('.gloss'); const same = old && old.dataset.for === el.dataset.term && old.previousElementSibling === el;
   if (old) old.remove(); if (same) return;
@@ -1460,15 +1508,20 @@ function ppcRun(run = newRun('ppc', 6)) {
     <div class="play-grid"><div class="dgwrap" id="pg"></div><div><ul class="done-steps" id="done"></ul><div id="step"></div>${toolsHTML({ ...it, stem: it.steps[0].q })}<div id="fb" aria-live="polite"></div></div></div></div>`);
   const pg = createPPC($('#pg'), { show: it.show || ['A', 'B', 'C', 'D'] });
   bindTools({ ...it, stem: it.steps[0].q });
-  let si = 0, tries = 0;
+  let si = 0, tries = 0, pendingResp = '';
+  if (run.i === 0 && !run.sess) run.sess = L.newSession();
+  const glog = f => { const st = it.steps[si], t = EM.blockOfTrap(f.diagnosis || st.trap);
+    logAns({ activity: 'ppc', item_id: it.id, item: { t: it.title, s: it.steps.map(x => [x.q, x.answer]) }, step: String(si + 1), level: it.level,
+      kc: [...new Set([...kcFor(it.id), ...(t ? [t] : [])])], attempt: tries + 1, ...f }); };
   const after = () => { if (it.arrow) pg.arrow(...it.arrow); if (it.shift) pg.shift(it.shift); };
   const nextBtn = () => `<button id="nx" style="width:100%">${run.i + 1 < run.n ? 'Next question' : 'See my results'}</button>`;
   const bindNext = () => { $('#nx').onclick = () => afterItem(run, rec, () => ppcRun(run)); $('#nx').focus(); };
-  const reveal = () => { rec.revealed = true; $('#fb').innerHTML = ''; after();
+  const reveal = () => { glog({ outcome: 'hint', help: ['explained'] }); rec.revealed = true; $('#fb').innerHTML = ''; after();
     $('#step').innerHTML = `<div class="fb tip"><b>Here is the answer.</b><ol class="worked" start="${si + 1}">${it.steps.slice(si).map(st => `<li>${esc(st.q)} <b>${esc(stepAnswer(st))}</b><br><span class="muted">${esc(st.why)}</span></li>`).join('')}</ol></div>${trapBox(rec.trap)}${nextBtn()}`; bindNext(); };
-  const wrong = trap => { rec.first_try = false; rec.trap ||= trap || null; tries++; if (tries >= 2) return reveal();
+  const wrong = trap => { glog({ outcome: 'incorrect', response: pendingResp, diagnosis: trap || undefined }); rec.first_try = false; rec.trap ||= trap || null; tries++; if (tries >= 2) return reveal();
     $('#fb').innerHTML = `<div class="fb no"><b>Not yet. Try again.</b>Hint: ${esc(it.hint)}</div>${trapBox(trap)}`; };
   const right = () => {
+    glog({ outcome: 'correct', response: pendingResp });
     const st = it.steps[si]; $('#done').insertAdjacentHTML('beforeend', `<li>✔ ${esc(st.q)} <b>${esc(stepAnswer(st))}</b></li>`);
     si++; tries = 0; $('#fb').innerHTML = '';
     if (si < it.steps.length) { if (si === 1 && it.shift) pg.shift(it.shift); return render(); }
@@ -1478,12 +1531,13 @@ function ppcRun(run = newRun('ppc', 6)) {
   const render = () => {
     const st = it.steps[si], el = $('#step');
     if (st.type === 'choice') {
-      const opts = E.shuffle(st.options);
+      const opts = E.shuffle(st.options); stepStart();
       el.innerHTML = `<h3>${esc(st.q)}</h3><div class="choices">${opts.map((o, k) => `<button class="choice" data-k="${k}">${esc(o.t)}</button>`).join('')}</div>`;
-      $$('.choice', el).forEach(btn => (btn.onclick = () => { const o = opts[+btn.dataset.k]; if (o.v === st.answer) return right(); btn.classList.add('wrong'); btn.disabled = true; wrong(o.trap); }));
+      $$('.choice', el).forEach(btn => (btn.onclick = () => { const o = opts[+btn.dataset.k]; pendingResp = o.t; if (o.v === st.answer) return right(); btn.classList.add('wrong'); btn.disabled = true; wrong(o.trap); }));
     } else {
+      stepStart();
       el.innerHTML = `<h3>${esc(st.q)}</h3><div class="numrow"><input id="num" inputmode="numeric" aria-label="Your answer"><span>${esc(st.unit)}</span></div><button id="chk" style="width:100%;margin-top:10px">Check</button>`;
-      const check = () => { const v = $('#num').value; if (!v.trim()) return; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num')?.select(); } };
+      const check = () => { const v = $('#num').value; if (!v.trim()) return; pendingResp = v; if (E.markNumber(v, st.answer, 0).ok) right(); else { wrong(st.trap); $('#num')?.select(); } };
       $('#chk').onclick = check; $('#num').onkeydown = e => { if (e.key === 'Enter') check(); }; $('#num').focus();
     }
   };
@@ -1569,7 +1623,7 @@ function scenRun(id) {
     // a step's own components; an ordering or written step without its own takes the scenario's (all its steps' blocks)
     const stepKc = (x, id) => { const t = EM.blockOfTrap(x.trap); return [...new Set([...EM.kcOf(id, x.options), ...(t ? [t] : [])])]; };
     const own = st.type === 'explain' ? [] : stepKc(st, rec.id), skc = own.length ? own : [...new Set(s.steps.flatMap((x, j) => stepKc(x, `${s.id}-${j + 1}`)))].slice(0, 8);
-    const slog = f => logAns({ activity: 'scen', item_id: s.id, step: st.type === 'explain' ? 'x' : String(k + 1), item: itemOf(st), kc: skc, ...f });
+    const slog = f => logAns({ activity: 'scen', item_id: s.id, step: stepName(st), item: itemOf(st), kc: skc, ...f });
     const q = `<h3 class="scen-q">${T(st.q, st.plain || st.q)}</h3>`;
     if (st.type === 'choice') {
       let opts = st.options.map((o, j) => ({ ...o, right: j === 0 }));
@@ -1590,6 +1644,7 @@ function scenRun(id) {
         btn.classList.add('wrong'); btn.disabled = true; rec.trap ||= o.trap || null; rec.pick ||= o.t;
         if (tries >= 2) {
           const r = $$('#sstep .choice').find(x => opts[+x.dataset.j].right); r.classList.add('right'); $$('#sstep .choice').forEach(x => (x.disabled = true)); after();
+          slog({ outcome: 'hint', help: ['explained'], attempt: tries + 1 });
           fb().innerHTML = `<div class="fb no"><b>The answer is: ${esc(opts.find(x => x.right).t)}</b>${esc(st.why)}</div>${trapBox(o.trap)}`; answers.push(rec); return nextBtn();
         }
         fb().innerHTML = `<div class="fb no"><b>Not this one. Try again.</b></div>${trapBox(o.trap)}`;
@@ -1869,9 +1924,11 @@ function buildBlock(box, bl, { guided = false, retry = false, depth = 0, fromExa
       const c = checks[i], plainOne = b <= 1 || (i === 0 && !guided), opts = E.shuffle(c.options.map((o, j) => ({ ...o, right: j === 0 })));
       const q = `<p class="scen-q"><b>${guided ? 'Guided' : 'Check'} ${i + 1} of ${checks.length}</b>${i === 0 && b >= 2 && !guided ? ' <span class="chip mint">in simple English</span>' : ''}<br>${plainOne ? rich(c.plain, Math.min(b, 1)) : autoPill(c.q, b)}</p>`;
       $('#bq', box).innerHTML = `${q}<div class="choices">${opts.map((o, j) => `<button class="choice" data-j="${j}"><span class="otext">${plainOne ? rich(o.p, Math.min(b, 1)) : esc(o.t)}</span></button>`).join('')}</div><div id="bfb2"></div>`;
-      let tries = 0;
+      let tries = 0; stepStart(); if (plainOne) used('plain');
       $$('#bq .choice', box).forEach(btn => (btn.onclick = () => {
         const o = opts[+btn.dataset.j]; tries++;
+        logAns({ unit: Bk.unit, activity: 'build', item_id: `b:${bl}:${c.k}`, item: c, kc: [bl], attempt: tries, level: depth,
+          outcome: o.right ? 'correct' : 'incorrect', response: o.t, diagnosis: o.right ? undefined : o.trap || undefined, help: [...helpNow, ...(guided ? ['guided'] : [])] });
         if (guided && !o.right) { btn.classList.add('wrong'); btn.disabled = true; $('#bfb2', box).innerHTML = `<div class="fb tip"><b>Look again.</b>${esc(c.why)}</div>`; return; }
         const rec = { id: `b:${bl}:${c.k}`, eng: 1, block: bl, first_try: !guided && o.right && tries === 1, ...(guided ? { guided: true } : {}), ...(i === 0 && plainOne && fromExam && b >= 2 && !guided ? { plain: true } : {}) };
         if (!o.right) rec.pick = o.t;
@@ -2018,13 +2075,15 @@ const paperCtx = () => ({ me, history: () => history, save: saveAttempt, aiMark,
   sound: ok => S.play(ok ? 'ok' : 'bad'), isOpen: u => openUnits().includes(u) });
 window.addEventListener('hashchange', route);
 
+// The student's experiment groups (PILOT.md), recorded on every logged step. Empty unless the owner assigns groups.
+function loadCondition() { rpc('ec_my_condition', { p_token: token.get() }).then(c => L.setCondition(c || '')).catch(() => {}); }
 async function boot() {
   const t = token.get();
   if (t) {
     try {
       me = await rpc('ec_me', { p_token: t });
       if (me.role === 'teacher') { location.href = 'teacher.html' + location.search; return; }
-      history = (await rpc('ec_history', { p_token: t })) || [];
+      history = (await rpc('ec_history', { p_token: t })) || []; loadCondition();
     } catch (e) { me = null; if (e.message !== 'offline') token.set(null); header(); return login(e.message === 'offline' ? errText(e) : ''); }
   }
   header(); flush(); route();

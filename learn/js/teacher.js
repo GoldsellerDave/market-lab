@@ -1,18 +1,20 @@
 // Teacher dashboard, laid out like Checkpoint Quest's: class pills, four stat cards, tabs for Students, Units,
 // Skills heat map, Hardest questions, Leaderboard and Manage class, and a tracker page for each student.
-import { rpc, token, DEMO, errText } from './api.js?v=93780f0c';
-import { $, $$, esc, view, toast, pct, ago, pref, busy } from './ui.js?v=93780f0c';
-import { UNITS, ACTIVITIES } from './units.js?v=93780f0c';
-import * as E from './engine.js?v=93780f0c';
-import { CONTENT, TRAPS, ITEMS as ITEM, unitTraps } from './content.js?v=93780f0c';
-import { mission, checkBest, CHECK_PASS } from './mission.js?v=93780f0c';
-import { icon, tile } from './icons.js?v=93780f0c';
-import { bandOf, BANDS, BAND_NAMES } from './bands.js?v=93780f0c';
-import { BASELINE_N } from './u1.js?v=93780f0c';
-import * as EM from './eengine.js?v=93780f0c';
-import { EREADY } from './ebank.js?v=93780f0c';
-import { SCENARIOS } from './u1s.js?v=93780f0c';
+import { rpc, token, DEMO, errText } from './api.js?v=40f10be7';
+import { $, $$, esc, view, toast, pct, ago, pref, busy } from './ui.js?v=40f10be7';
+import { UNITS, ACTIVITIES } from './units.js?v=40f10be7';
+import * as E from './engine.js?v=40f10be7';
+import { CONTENT, TRAPS, ITEMS as ITEM, unitTraps } from './content.js?v=40f10be7';
+import { mission, checkBest, CHECK_PASS } from './mission.js?v=40f10be7';
+import { icon, tile } from './icons.js?v=40f10be7';
+import { bandOf, BANDS, BAND_NAMES } from './bands.js?v=40f10be7';
+import { BASELINE_N } from './u1.js?v=40f10be7';
+import * as EM from './eengine.js?v=40f10be7';
+import { EREADY } from './ebank.js?v=40f10be7';
+import { SCENARIOS } from './u1s.js?v=40f10be7';
+import { researchPage } from './tresearch.js?v=40f10be7';
 
+let isAdmin = false;
 let me = null, classes = [], cls = null, tab = pref.get('t-tab2', 'students'), live = null, focus = null, lbMode = 'week';
 const BUILT = UNITS.filter(u => u.ready && CONTENT[u.id]).map(u => u.id);
 let UNIT = BUILT.includes(pref.get('t-unit', '2.5')) ? pref.get('t-unit', '2.5') : BUILT[BUILT.length - 1];
@@ -27,9 +29,10 @@ const TABS = [['students', 'Students'], ['units', 'Units'], ['traps', 'Skills he
 function header() {
   const m = $('#meta'); if (!m) return;
   if (!me) { m.innerHTML = DEMO ? '<span class="pill">Demo mode</span>' : ''; return; }
-  m.innerHTML = `<span class="pill who">${esc(me.display_name || 'Teacher')}</span>${DEMO ? '<span class="pill">Demo</span>' : ''}<button class="linkbtn" id="pw">Password</button><button class="linkbtn" id="out">Sign out</button>`;
+  m.innerHTML = `<span class="pill who">${esc(me.display_name || 'Teacher')}</span>${DEMO ? '<span class="pill">Demo</span>' : ''}${isAdmin ? '<button class="linkbtn" id="rsch">Research</button>' : ''}<button class="linkbtn" id="pw">Password</button><button class="linkbtn" id="out">Sign out</button>`;
   $('#out').onclick = async () => { stopLive(); try { await rpc('ec_logout', { p_token: T() }); } catch { } token.set(null); me = null; header(); login(); };
   $('#pw').onclick = () => setPassword(false);
+  $('#rsch')?.addEventListener('click', () => { stopLive(); researchPage({ token: T, onBack: () => { header(); if (cls) { startLive(); render(); } else start(); } }); });
 }
 
 // ---------- sign in ----------
@@ -76,6 +79,8 @@ function setPassword(forced) {
 
 // ---------- data ----------
 async function start() {
+  // Research is for admins only (the owner); the database checks again on every call
+  rpc('ec_admin_kc_models', { p_token: T() }).then(() => { isAdmin = true; header(); }).catch(() => { isAdmin = false; });
   try { classes = (await rpc('ec_t_classes', { p_token: T() })) || []; } catch (e) { return fail(e); }
   const want = pref.get('t-class', null), c = classes.find(x => x.code === want) || classes[0];
   if (!c) return addClassPage();

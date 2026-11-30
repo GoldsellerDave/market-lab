@@ -86,6 +86,9 @@ export const TRAP_BLOCK = {
   'ped-def': 'ped-calc', 'ped-formula': 'ped-calc', 'ped-pct': 'pct-change', 'ped-class': 'ped-values', 'ped-sign': 'ped-values', 'ped-diagram': 'ped-curves',
   'ped-vs-shift': 'inside-outside', 'ped-det': 'ped-det', 'ped-revenue': 'ped-revenue', 'ped-decide': 'ped-use'
 };
+// Version of the skill map (Q-matrix) that tags logged steps. Raise it whenever the tagging rules change: the engine's
+// item blocks, TRAP_BLOCK, PED_BLOCK, P2_KC or js/kcmap.js.
+export const KC_VERSION = 1;
 // Skill dimensions for multidimensional models (DATA-SPEC.md): 'math' (calculation), 'both' (calculation inside an economic
 // idea, or reading numbers off a graph), 'concept' (all other blocks). English is measured by band and help, not by blocks.
 const DIM_MATH = ['pct-change', 'ped-calc'], DIM_BOTH = ['ped-revenue', 'ped-values', 'market-demand', 'market-supply', 'shortage-surplus', 'graph-read', 'ppc-points'];

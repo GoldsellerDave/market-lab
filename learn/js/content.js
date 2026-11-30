@@ -1,15 +1,15 @@
 // Every built unit's content, keyed by unit id, plus merged lookups for traps and items (used by the teacher console).
-import * as U24 from './u24.js?v=93780f0c';
-import * as U25 from './u25.js?v=93780f0c';
-import * as U1 from './u1.js?v=93780f0c';
-import * as U2 from './u2.js?v=93780f0c';
-import { PAPERS1 } from './px1.js?v=93780f0c';
-import { PAPERS2 } from './px2.js?v=93780f0c';
-import * as U245 from './u245.js?v=93780f0c';
-import * as U26 from './u26.js?v=93780f0c';
-import * as EM from './eengine.js?v=93780f0c';
-import { SCENARIOS } from './u1s.js?v=93780f0c';
-import { EQ_TITLES } from './u24.js?v=93780f0c';
+import * as U24 from './u24.js?v=40f10be7';
+import * as U25 from './u25.js?v=40f10be7';
+import * as U1 from './u1.js?v=40f10be7';
+import * as U2 from './u2.js?v=40f10be7';
+import { PAPERS1 } from './px1.js?v=40f10be7';
+import { PAPERS2 } from './px2.js?v=40f10be7';
+import * as U245 from './u245.js?v=40f10be7';
+import * as U26 from './u26.js?v=40f10be7';
+import * as EM from './eengine.js?v=40f10be7';
+import { SCENARIOS } from './u1s.js?v=40f10be7';
+import { EQ_TITLES } from './u24.js?v=40f10be7';
 
 // Section 1 units share one glossary and one set of traps; each has its own cards and questions. BANDED: English adapts to the band.
 const G = { ...U1.GLOSSARY, ...U2.GLOSSARY, ...U245.GLOSSARY, ...U26.GLOSSARY };
