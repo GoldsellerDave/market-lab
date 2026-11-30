@@ -33,25 +33,28 @@ test('cleanRow keeps only the DATA-SPEC fields and rejects bad rows', () => {
   assert.ok(!('secret' in r) && !('user_id' in r) && !('item' in r), 'user and class come from the server token only');
 });
 
-test('rows queue while signed out, then upload to the demo store in batches', async () => {
+test('rows are kept only when signed in, upload in batches, and go out under the sign-in they were logged with', async () => {
+  API.token.set(null);
+  assert.equal(L.logStep({ item_id: 'q0', outcome: 'correct' }), null, 'signed out: nothing is kept');
+  const a = await API.rpc('ec_login', { p_username: 'demo-01', p_secret: '1234' }), b = await API.rpc('ec_login', { p_username: 'demo-02', p_secret: '1234' });
+  API.token.set(a.token);
   for (let i = 0; i < 130; i++) L.logStep({ item_id: 'q' + i, outcome: i % 2 ? 'correct' : 'incorrect', unit: '2.6', activity: 'mcq' });
-  assert.equal(L.pending(), 130);
-  assert.equal(await L.flush(), false, 'no token: nothing is sent');
-  const t = await API.rpc('ec_login', { p_username: 'demo-03', p_secret: '1234' });
-  API.token.set(t.token);
+  API.token.set(b.token);   // demo-01 signs out without the queue being sent; demo-02 signs in on the same device
+  for (let i = 0; i < 5; i++) L.logStep({ item_id: 'z' + i, outcome: 'correct', unit: '2.6', activity: 'mcq' });
+  assert.equal(L.pending(), 135);
   assert.equal(await L.flush(), true);
   assert.equal(L.pending(), 0);
-  const d = JSON.parse(store.get('ecl:demo:db'));
-  assert.equal(d.steps.length, 130);
-  assert.ok(d.steps.every(s => s.user_id && s.class_code), 'the demo store adds the student, like the SQL function');
+  const d = JSON.parse(store.get('ecl:demo:db')), uid = n => d.users.find(u => u.username === n).id;
+  assert.equal(d.steps.filter(s => s.user_id === uid('demo-01')).length, 130, "demo-01's rows stay demo-01's");
+  assert.equal(d.steps.filter(s => s.user_id === uid('demo-02')).length, 5);
+  assert.ok(d.steps.every(s => s.class_code && s.kc_version === 1));
   const tt = await API.rpc('ec_login', { p_username: 'teacher', p_secret: 'demo' });
   const rows = await API.rpc('ec_t_steps', { p_token: tt.token, p_code: d.steps[0].class_code });
-  assert.equal(rows.length, 130);
-  API.token.set(t.token);
+  assert.equal(rows.length, 135);
+  API.token.set(a.token);
 });
 
 test('the queue keeps at most 1000 rows', () => {
-  API.token.set(null);
   for (let i = 0; i < 1100; i++) L.logStep({ item_id: 'x', outcome: 'skip' });
   assert.equal(L.pending(), 1000);
   store.delete('ecl:steps:queue');

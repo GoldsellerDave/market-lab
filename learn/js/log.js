@@ -2,10 +2,12 @@
 // Rows wait in a queue (kept in localStorage, so nothing is lost offline or before schema_steps.sql has been run) and go to
 // the server in batches of up to 100 through ec_log_steps. Logging never blocks or interrupts the student: every failure
 // is silent and the rows are tried again later.
-import { rpc, token } from './api.js?v=93780f0c';
+import { rpc, token } from './api.js?v=40f10be7';
+import { KC_VERSION } from './eengine.js?v=40f10be7';
+export { KC_VERSION };
 
 const QKEY = 'ecl:steps:queue', CAP = 1000, BATCH = 100;
-const FIELDS = ['session_id', 'client_t', 'unit', 'activity', 'mode', 'item_id', 'item_version', 'step', 'template', 'params', 'kc', 'attempt',
+const FIELDS = ['session_id', 'client_t', 'unit', 'activity', 'mode', 'item_id', 'item_version', 'step', 'template', 'params', 'kc', 'kc_version', 'attempt',
   'outcome', 'score', 'max_score', 'response', 'diagnosis', 'help', 'band', 'confidence', 'duration_ms', 'level', 'condition'];
 const OUTCOMES = ['correct', 'incorrect', 'hint', 'partial', 'skip'];
 
@@ -36,7 +38,7 @@ const putQ = q => { q = q.slice(-CAP); try { localStorage.setItem(QKEY, JSON.str
 // Clean one row to the fields in DATA-SPEC.md. Returns null when it cannot be logged.
 export function cleanRow(r) {
   if (!r || !r.item_id || !OUTCOMES.includes(r.outcome)) return null;
-  const o = { session_id: session, client_t: new Date().toISOString(), mode: 'practice', attempt: 1, step: '', kc: [], help: [], condition, ...r };
+  const o = { session_id: session, client_t: new Date().toISOString(), mode: 'practice', attempt: 1, step: '', kc: [], kc_version: KC_VERSION, help: [], condition, ...r };
   if (r.item && !r.item_version) o.item_version = hashVersion(r.item);
   const out = {};
   for (const k of FIELDS) if (o[k] !== undefined && o[k] !== null) out[k] = o[k];
@@ -48,25 +50,37 @@ export function cleanRow(r) {
   return out;
 }
 
+// Each queued row keeps the sign-in it was logged under, so rows left in the browser when a student signs out are
+// never sent under the next student who signs in on the same device. Rows logged while signed out are not kept.
 export function logStep(r) {
-  const row = cleanRow(r); if (!row) return null;
-  putQ([...getQ(), row]); schedule();
+  const row = cleanRow(r), tok = token.get(); if (!row || !tok) return null;
+  putQ([...getQ(), { tok, row }]); schedule();
   return row;
 }
 
 let busy = false, timer = null;
 function schedule() { if (!timer) timer = setTimeout(() => { timer = null; flush(); }, 4000); }
 
+// Older queues held bare rows: they belong to whoever is signed in now
+const entry = e => (e && e.row ? e : { tok: token.get(), row: e });
 export async function flush() {
-  if (busy || !token.get()) return false;
+  if (busy) return false;
   busy = true;
   try {
-    let q = getQ();
+    let q = getQ().map(entry);
     while (q.length) {
-      const part = q.slice(0, BATCH);
-      try { await rpc('ec_log_steps', { p_token: token.get(), p_rows: part }); }
-      catch (e) { if (e && e.message === 'bad-steps') { q = q.slice(part.length); putQ(q); continue; } return false; }
-      q = getQ().slice(part.length); putQ(q);
+      const tok = q[0].tok;
+      let n = 0; while (n < q.length && n < BATCH && q[n].tok === tok) n++;
+      const part = q.slice(0, n);
+      if (tok) {
+        try { await rpc('ec_log_steps', { p_token: tok, p_rows: part.map(e => e.row) }); }
+        catch (e) {
+          const m = e && e.message;
+          // a refused batch, or a sign-in that has ended: those rows cannot be saved; anything else (offline): try later
+          if (m !== 'bad-steps' && m !== 'not-signed-in') return false;
+        }
+      }
+      q = getQ().map(entry).slice(n); putQ(q);
     }
     return true;
   } finally { busy = false; }
