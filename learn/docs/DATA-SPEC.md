@@ -57,6 +57,7 @@ a `hint` row with help `explained` (DataShop's bottom-out hint).
 | Equilibrium finder, shift detective, PPC explorer | `eqm`, `shift`, `ppc` | every try at every step; the finder also `template` and seed |
 | Build it up | `build` | every try at every check, `kc` = the block; guided walkthroughs carry help `guided` |
 | Exam papers, English baseline, data response | `p1a`… `p2b` (`exam`), `baseline` (`checkpoint`), `data` | one row per answer when the attempt is saved (one answer per question) |
+| Live lessons (`mode` live) | `live-quiz`, `live-chain`, `live-peer`, `breakout` | every answer on the student's device; breakout stalls as `bo-words`, `bo-calc`, `bo-curve`, `bo-revenue`, `bo-order` with tries and hint rows. Polls, everyone-writes answers and cold calls have no right answer: they are kept only in `ec_live_events` |
 
 Learn cards are read, not answered, so they are not logged. Every row carries `kc_version` (`KC_VERSION` in
 `js/eengine.js`); raise it whenever the tagging rules change.

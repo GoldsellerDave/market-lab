@@ -1,15 +1,21 @@
 // Every database call goes through rpc(): Supabase ec_* functions, or a demo store in this browser
 // (demo mode: ?demo=1, or no Supabase settings in ../config.js). Demo logins: demo-01 / 1234, teacher / demo.
-import { xpTotals } from './engine.js?v=40f10be7';
+import { xpTotals } from './engine.js?v=3e5bb133';
 const CFG = window.MARKET_CONFIG || {};
 const PARAMS = new URLSearchParams(location.search);
 export const DEMO = PARAMS.has('demo') || !String(CFG.supabaseUrl || '').trim();
-const TKEY = DEMO ? 'ecl:demo:token' : 'ecl:token';
+// ?seat=… (demo only) gives a tab its own sign-in, so one browser can be the teacher and several students in a live lesson
+const SEAT = DEMO && /^[a-z0-9]{1,8}$/i.test(PARAMS.get('seat') || '') ? ':' + PARAMS.get('seat') : '';
+const TKEY = DEMO ? 'ecl:demo:token' + SEAT : 'ecl:token';
 
 export const ERRORS = {
   'wrong-login': 'That username or PIN is not right. Check your login slip.',
   'locked': 'Too many wrong tries. Wait 5 minutes, or ask your teacher.',
   'not-signed-in': 'Please sign in again.',
+  'no-such-session': 'There is no live lesson with that code for your class. Check the code on the board.',
+  'session-ended': 'This live lesson has ended.',
+  'too-many': 'That is a lot of answers! Wait for your teacher.',
+  'bad-answer': 'That answer could not be sent. Try again.',
   'teachers-only': 'This page is for teachers.',
   'weak-secret': 'Choose a longer password (at least 8 characters).',
   'class-exists': 'A class with that code already exists.',
@@ -107,6 +113,31 @@ function demo(fn, a) {
       const kept = rows.filter(r => r && r.item_id && ok.includes(r.outcome)).map(r => ({ ...r, user_id: u.id, class_code: u.class_code, created_at: now }));
       d.steps.push(...kept); if (d.steps.length > 5000) d.steps = d.steps.slice(-5000); out = kept.length; break; }
     case 'ec_t_steps': { teacher(); const c = cls(a.p_code); out = (d.steps || []).filter(s => s.class_code === c.code).slice().reverse(); break; }
+    // ---- live lessons (supabase/schema_live.sql) ----
+    case 'ec_live_start': { const t = teacher(), c = cls(a.p_code); const L = d.live || (d.live = { s: [], m: [], e: [], n: 0 });
+      L.s.forEach(x => { if (x.class_code === c.code && !x.ended_at) x.ended_at = now; });
+      let k; do k = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); while (L.s.some(x => x.code === k && !x.ended_at));
+      const x = { id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), code: k, class_code: c.code, teacher_id: t.id, title: a.p_title || '', state: a.p_state || {}, version: 1, created_at: now, ended_at: null };
+      L.s.push(x); out = { id: x.id, code: x.code, class_code: x.class_code, version: 1 }; break; }
+    case 'ec_live_mine': { const t = teacher(); out = ((d.live || {}).s || []).filter(x => x.teacher_id === t.id && !x.ended_at).reverse(); break; }
+    case 'ec_live_set': case 'ec_live_end': case 'ec_live_feed': {
+      const t = teacher(), x = ((d.live || {}).s || []).find(y => y.id === a.p_id); if (!x) throw new Error('no-such-session'); if (x.teacher_id !== t.id) throw new Error('not-your-class');
+      if (fn === 'ec_live_set') { if (x.ended_at) throw new Error('session-ended'); x.state = a.p_state || {}; out = ++x.version; }
+      else if (fn === 'ec_live_end') { x.ended_at = x.ended_at || now; out = null; }
+      else out = { members: d.live.m.filter(m => m.session_id === x.id).map(m => { const u = d.users.find(v => v.id === m.user_id) || {}; return { user_id: m.user_id, name: u.display_name || u.username, band: u.eng_band ?? null, test: !!u.is_test, last_seen: m.last_seen }; }),
+        events: d.live.e.filter(e => e.session_id === x.id && e.id > (a.p_after || 0)), now };
+      break; }
+    case 'ec_live_find': { const u = me(); const x = u.role === 'student' && ((d.live || {}).s || []).filter(y => y.class_code === u.class_code && !y.ended_at).pop(); out = x ? { id: x.id, code: x.code, title: x.title } : null; break; }
+    case 'ec_live_join': case 'ec_live_get': case 'ec_live_submit': {
+      const u = me(); if (u.role !== 'student') throw new Error('students-only'); const L = d.live || (d.live = { s: [], m: [], e: [], n: 0 });
+      const x = fn === 'ec_live_join' ? L.s.find(y => y.code === String(a.p_code || '').trim() && !y.ended_at) : L.s.find(y => y.id === a.p_id);
+      if (!x || x.class_code !== u.class_code) throw new Error('no-such-session');
+      let m = L.m.find(y => y.session_id === x.id && y.user_id === u.id); if (!m) L.m.push(m = { session_id: x.id, user_id: u.id, joined_at: now, last_seen: now }); else m.last_seen = now;
+      if (fn === 'ec_live_join') out = { id: x.id, code: x.code, title: x.title };
+      else if (fn === 'ec_live_get') out = { version: x.version, ended: !!x.ended_at, me: u.id, state: x.version !== a.p_version ? x.state : null };
+      else { if (x.ended_at) throw new Error('session-ended'); if (JSON.stringify(a.p_payload || {}).length > 4000 || !/^[a-z-]{1,20}$/.test(a.p_kind || '')) throw new Error('bad-answer');
+        const e = { id: ++L.n, session_id: x.id, user_id: u.id, kind: a.p_kind, item: String(a.p_item || '').slice(0, 80), payload: a.p_payload || {}, at: now }; L.e.push(e); out = e.id; }
+      break; }
     case 'ec_my_condition': { me(); out = ''; break; }
     case 'ec_admin_kc_models': { const t = teacher(); if (!t.is_admin) throw new Error('admins-only');
       out = [{ id: 'coarse', name: 'One skill per unit', note: 'Built in: each step tagged with its syllabus unit.', map: [] }]; break; }
