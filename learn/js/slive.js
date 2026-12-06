@@ -1,12 +1,12 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=3e5bb133';
-import { $, $$, esc, view, toast } from './ui.js?v=3e5bb133';
-import * as LV from './live.js?v=3e5bb133';
-import * as L from './log.js?v=3e5bb133';
-import { kcFor } from './kcmap.js?v=3e5bb133';
-import { markShort } from './engine.js?v=3e5bb133';
+import { rpc, errText, token, DEMO } from './api.js?v=5e1383aa';
+import { $, $$, esc, view, toast } from './ui.js?v=5e1383aa';
+import * as LV from './live.js?v=5e1383aa';
+import * as L from './log.js?v=5e1383aa';
+import { kcFor } from './kcmap.js?v=5e1383aa';
+import { markShort } from './engine.js?v=5e1383aa';
 
 const LETTERS = 'ABCDEF';
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
@@ -38,6 +38,15 @@ export function liveStudent({ code, band, onLeave }) {
     $('#jc').focus();
     $('#jf').onsubmit = e => { e.preventDefault(); code = $('#jc').value.replace(/\D/g, ''); if (code.length === 6) join(); };
   }
+  // A right breakout answer is sent again until the teacher's console has counted it (an answer lost on bad Wi-Fi
+  // would otherwise leave the team stuck). Repeats are harmless: the console ignores answers to stalls already solved.
+  let pending = null;
+  function resend() {
+    const a = st && st.act; if (!pending) return;
+    const g = a && a.id === pending.act && a.prog && a.prog[pending.t];
+    if (!g || g.done || g.stage > pending.stage || a.phase === 'end') { pending = null; return; }
+    if (Date.now() - pending.at > 6000) { pending.at = Date.now(); send(pending.kind, pending.stage, pending.payload); }
+  }
   async function poll() {
     let r; try { r = await rpc('ec_live_get', { p_token: token.get(), p_id: sid, p_version: ver }); } catch (e) { if (e.message === 'no-such-session') { stop(); codeForm(errText(e)); } return; }
     me = r.me;
@@ -49,7 +58,7 @@ export function liveStudent({ code, band, onLeave }) {
       const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
       if (!a || a.id !== prevAct || nowPhase !== prevPhase || !typing) draw();
     }
-    tickTimers();
+    tickTimers(); resend();
   }
   function stop() { clearInterval(timer); timer = null; }
   // What, in the state, changes this student's screen (so a redraw never wipes what they are typing for nothing)
@@ -160,9 +169,9 @@ export function liveStudent({ code, band, onLeave }) {
   function breakout(a, el) {
     const t = st.teams[me];
     if (t == null) { el.innerHTML = '<div class="hero"><h2>You are not in a team</h2><p class="lede">Ask your teacher to add you (they can make new teams).</p></div>'; return; }
-    const [ic, nm] = LV.TEAM_NAMES[t], p = (a.prog || {})[t] || { stage: 0, digits: [], score: 0, hints: [] }, mates = ((a.who || {})[t] || []).join(', ');
-    const banner = `<div class="lv-teambar"><b>${ic} Team ${esc(nm)}</b><span>${esc(mates)}</span><em>${p.score} pts</em></div>`;
-    if (a.phase === 'teams') { el.innerHTML = banner + `<div class="hero"><h2>🔐 Night Market Elasticity Escape</h2><p class="lede">The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code. Work together: anyone in your team can answer. Wait for the start…</p></div>`; return; }
+    const [ic, nm] = LV.laneLabel(a, t), p = (a.prog || {})[t] || { stage: 0, digits: [], score: 0, hints: [] }, mates = a.solo ? '' : ((a.who || {})[t] || []).join(', ');
+    const banner = `<div class="lv-teambar"><b>${a.solo ? '🏃 Solo race' : `${ic} Team ${esc(nm)}`}</b><span>${esc(mates)}</span><em>${p.score} pts</em></div>`;
+    if (a.phase === 'teams') { el.innerHTML = banner + `<div class="hero"><h2>🔐 Night Market Elasticity Escape</h2><p class="lede">The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code. ${a.solo ? 'You race on your own, with your own numbers.' : 'Work together: anyone in your team can answer.'} Wait for the start…</p></div>`; return; }
     if (a.phase === 'end' || p.done) {
       el.innerHTML = banner + `<div class="hero"><h2>${p.done ? `🎉 You opened the cash box!${p.rank ? ` Place ${p.rank}` : ''}` : '⏱️ Time is up'}</h2><p class="lede">Your team scored ${p.score} points.</p></div>`; return; }
     const my = loc(), S = LV.STATIONS;
@@ -170,7 +179,9 @@ export function liveStudent({ code, band, onLeave }) {
       <p class="lv-small">Digits found: <b class="lv-digits">${(p.digits || []).join(' ') || '–'}</b></p>`;
     if (p.stage >= S.length) {
       el.innerHTML = banner + path + `<h2 class="lv-q">🔐 The cash box</h2><p>Type the five digits in the order you found them.</p><input id="vc" inputmode="numeric" maxlength="5" style="font-size:1.6rem;letter-spacing:.3em;text-align:center"><button id="vs" style="width:100%;margin-top:8px">Open the box</button><p class="lv-small" id="vf" aria-live="polite"></p>`;
-      $('#vs').onclick = async () => { const c = $('#vc').value.replace(/\D/g, ''); if (c.length !== 5) return; await send('bo-vault', S.length, { code: c }); $('#vf').textContent = c === (p.digits || []).join('') ? '✔ Opening…' : '✘ That code does not open it. Check the order of your digits.'; };
+      $('#vs').onclick = async () => { const c = $('#vc').value.replace(/\D/g, ''); if (c.length !== 5) return;
+        if (c === (p.digits || []).join('')) pending = { act: a.id, t, stage: S.length, kind: 'bo-vault', payload: { code: c }, at: Date.now() };
+        await send('bo-vault', S.length, { code: c }); $('#vf').textContent = c === (p.digits || []).join('') ? '✔ Opening…' : '✘ That code does not open it. Check the order of your digits.'; };
       return;
     }
     const i = p.stage, st0 = S[i], q = LV.stationQ(i, LV.stationSeed(a.seed, t, i)), key = 's' + i;
@@ -184,6 +195,7 @@ export function liveStudent({ code, band, onLeave }) {
       const ok = LV.checkStation(q, ans); my[key].tries++;
       logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, item: { st: q.id }, kc: q.kc, attempt: my[key].tries, outcome: ok ? 'correct' : 'incorrect', response: JSON.stringify(ans).slice(0, 400), duration_ms: Date.now() - my[key].t0 });
       my[key].ok = ok; my[key].msg = ok ? '' : `<div class="fb no"><b>Not yet. Try again (−${LV.FEES.wrong} points).</b></div>`;
+      if (ok) pending = { act: a.id, t, stage: i, kind: 'bo-answer', payload: { a: ans }, at: Date.now() };
       breakout(a, el); await send('bo-answer', i, { a: ans });
     };
     if (q.id === 'words') {

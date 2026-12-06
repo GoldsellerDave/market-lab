@@ -121,3 +121,22 @@ test('teams: similar sizes, English levels spread', () => {
   assert.ok(Math.max(...size) - Math.min(...size) <= 1, String(size));
   assert.ok(Math.max(...b3) - Math.min(...b3) <= 1, 'strongest English speakers spread out');
 });
+
+test('solo breakout: one lane per student, late arrivals get a lane or join the smallest team, race order', () => {
+  const m = ['c', 'a', 'b', 'd'].map(u => ({ user_id: u }));
+  const t = LV.soloTeams(m, 5);
+  assert.deepEqual(Object.values(t).sort(), [0, 1, 2, 3]); assert.deepEqual(LV.soloTeams(m, 5), t);
+  const solo = LV.addArrivals(t, 4, ['a', 'e', 'f'], true);
+  assert.equal(solo.n, 6); assert.equal(solo.teams.e, 4); assert.equal(solo.teams.f, 5); assert.equal(solo.teams.a, t.a);
+  const tm = LV.addArrivals({ a: 0, b: 0, c: 1 }, 2, ['d', 'e'], false);
+  assert.equal(tm.n, 2); assert.equal(tm.teams.d, 1); assert.ok([0, 1].includes(tm.teams.e));
+  // own numbers and own code for each student, scored like a team of one
+  const act = { seed: 11, teams: 4, solo: true, who: { 0: ['Ann'], 1: ['Bo'], 2: ['Cy'], 3: ['Di'] } };
+  assert.notEqual(LV.vaultCode(11, 0), LV.vaultCode(11, 1));
+  const solveQ = (lane, i) => { const q = LV.stationQ(i, LV.stationSeed(11, lane, i)); return q.id === 'words' ? q.key : q.id === 'calc' ? String(q.answer) : q.id === 'order' ? q.items.map((_, k) => k) : q.answer; };
+  const E = [{ id: 1, user_id: 'b', kind: 'bo-answer', item: '0', payload: { a: solveQ(t.b, 0) } }];
+  const P = LV.foldBreakout(act, E, u => t[u]);
+  assert.equal(P[t.b].stage, 1); assert.equal(P[t.a].stage, 0);
+  act.prog = P; assert.equal(LV.raceOrder(act)[0], t.b, 'furthest first');
+  assert.deepEqual(LV.laneLabel(act, 1), ['🏃', 'Bo']); assert.deepEqual(LV.laneLabel({ solo: false }, 1), LV.TEAM_NAMES[1]);
+});

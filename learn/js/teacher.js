@@ -1,19 +1,19 @@
 // Teacher dashboard, laid out like Checkpoint Quest's: class pills, four stat cards, tabs for Students, Units,
 // Skills heat map, Hardest questions, Leaderboard and Manage class, and a tracker page for each student.
-import { rpc, token, DEMO, errText } from './api.js?v=3e5bb133';
-import { $, $$, esc, view, toast, pct, ago, pref, busy } from './ui.js?v=3e5bb133';
-import { UNITS, ACTIVITIES } from './units.js?v=3e5bb133';
-import * as E from './engine.js?v=3e5bb133';
-import { CONTENT, TRAPS, ITEMS as ITEM, unitTraps } from './content.js?v=3e5bb133';
-import { mission, checkBest, CHECK_PASS } from './mission.js?v=3e5bb133';
-import { icon, tile } from './icons.js?v=3e5bb133';
-import { bandOf, BANDS, BAND_NAMES } from './bands.js?v=3e5bb133';
-import { BASELINE_N } from './u1.js?v=3e5bb133';
-import * as EM from './eengine.js?v=3e5bb133';
-import { EREADY } from './ebank.js?v=3e5bb133';
-import { SCENARIOS } from './u1s.js?v=3e5bb133';
-import { researchPage } from './tresearch.js?v=3e5bb133';
-import { liveConsole, livePresent } from './tlive.js?v=3e5bb133';
+import { rpc, token, DEMO, errText } from './api.js?v=5e1383aa';
+import { $, $$, esc, view, toast, pct, ago, pref, busy } from './ui.js?v=5e1383aa';
+import { UNITS, ACTIVITIES } from './units.js?v=5e1383aa';
+import * as E from './engine.js?v=5e1383aa';
+import { CONTENT, TRAPS, ITEMS as ITEM, unitTraps } from './content.js?v=5e1383aa';
+import { mission, checkBest, CHECK_PASS } from './mission.js?v=5e1383aa';
+import { icon, tile } from './icons.js?v=5e1383aa';
+import { bandOf, BANDS, BAND_NAMES } from './bands.js?v=5e1383aa';
+import { BASELINE_N } from './u1.js?v=5e1383aa';
+import * as EM from './eengine.js?v=5e1383aa';
+import { EREADY } from './ebank.js?v=5e1383aa';
+import { SCENARIOS } from './u1s.js?v=5e1383aa';
+import { researchPage } from './tresearch.js?v=5e1383aa';
+import { liveConsole, livePresent } from './tlive.js?v=5e1383aa';
 
 let isAdmin = false;
 let me = null, classes = [], cls = null, tab = pref.get('t-tab2', 'students'), live = null, focus = null, lbMode = 'week';

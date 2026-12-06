@@ -2,11 +2,11 @@
 // The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
 // publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
 // A reload rebuilds everything from the session's events (resume).
-import { rpc, errText, DEMO } from './api.js?v=3e5bb133';
-import { $, $$, esc, view, toast, busy } from './ui.js?v=3e5bb133';
-import * as LV from './live.js?v=3e5bb133';
-import { UNITS } from './units.js?v=3e5bb133';
-import { CONTENT } from './content.js?v=3e5bb133';
+import { rpc, errText, DEMO } from './api.js?v=5e1383aa';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=5e1383aa';
+import * as LV from './live.js?v=5e1383aa';
+import { UNITS } from './units.js?v=5e1383aa';
+import { CONTENT } from './content.js?v=5e1383aa';
 
 const T_TICK = 1500;
 const PRESENT_S = 40;   // seen in the last 40 s = here
@@ -73,12 +73,15 @@ function board(rows) {
   return `<ol class="lv-board">${(rows || []).map((r, i) => `<li><b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span>${esc(r.name)}</span><em>${r.pts}</em></li>`).join('') || '<li>No answers yet</li>'}</ol>`;
 }
 function breakoutBoard(a) {
-  const P = a.prog || {}, n = LV.STATIONS.length + 1;
-  return `<h2 class="lv-q">🔐 Night Market Elasticity Escape</h2><p class="lv-small">Five stalls, five digits: open the cash box first!</p>
-    <div class="lv-race">${Array.from({ length: a.teams }, (_, t) => { const p = P[t] || { stage: 0, score: 0 }, [ic, nm] = LV.TEAM_NAMES[t];
+  const P = a.prog || {}, n = LV.STATIONS.length + 1, MAXL = 12;
+  // Solo: the lanes in race order, the first 12 on screen
+  const lanes = a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t), out = Object.values(P).filter(p => p.done).length;
+  return `<h2 class="lv-q">🔐 Night Market Elasticity Escape${a.solo ? ' · solo race' : ''}</h2><p class="lv-small">Five stalls, five digits: open the cash box first!${a.solo ? ` ${out} of ${a.teams} have escaped.` : ''}</p>
+    <div class="lv-race ${a.solo ? 'solo' : ''}">${lanes.slice(0, a.solo ? MAXL : lanes.length).map(t => { const p = P[t] || { stage: 0, score: 0 }, [ic, nm] = LV.laneLabel(a, t);
       const at = p.done ? n : p.stage;
       return `<div class="lv-lane"><span class="lv-team">${ic} ${esc(nm)}</span><div class="lv-track">${LV.STATIONS.map((s, i) => `<span class="${i < at ? 'done' : i === at ? 'here' : ''}" title="${esc(s.stall)}">${s.icon}</span>`).join('')}
-        <span class="${p.done ? 'done' : at === n - 1 ? 'here' : ''}" title="Cash box">🔐</span></div><em>${p.done ? `${['🥇', '🥈', '🥉'][p.rank - 1] || '✔'} ` : ''}${p.score} pts</em></div>`; }).join('')}</div>`;
+        <span class="${p.done ? 'done' : at === n - 1 ? 'here' : ''}" title="Cash box">🔐</span></div><em>${p.done ? `${['🥇', '🥈', '🥉'][p.rank - 1] || '✔'} ` : ''}${p.score} pts</em></div>`; }).join('')}</div>
+    ${a.solo && lanes.length > MAXL ? `<p class="lv-small">…and ${lanes.length - MAXL} more racing</p>` : ''}`;
 }
 function tickTimers(root) {
   $$('[data-ends]', root).forEach(el => { const s = Math.max(0, Math.round((+el.dataset.ends - Date.now()) / 1000)); el.textContent = fmtT(s); el.classList.toggle('low', s <= 5); });
@@ -103,7 +106,7 @@ export function livePresent(id, token) {
 
 // ---------- the console ----------
 export function liveConsole({ cls, token, onBack }) {
-  let S = null, st = null, events = [], after = 0, members = [], loop = null, pubTimer = null, lastPub = '';
+  let S = null, st = null, events = [], after = 0, members = [], loop = null, pubTimer = null, lastPub = '', lastPubOk = 0;
   const notes = {};              // cold-call notes, this device only
   const T = token;
   const whoOf = n => Object.fromEntries(Array.from({ length: n }, (_, t) => [t, Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u).split(' ')[0])]));
@@ -154,8 +157,8 @@ export function liveConsole({ cls, token, onBack }) {
     const go = async () => {
       st.pubAt = Date.now();
       const body = JSON.stringify({ ...st, pubAt: 0 });
-      if (body === lastPub) return; lastPub = body;
-      try { await rpc('ec_live_set', { p_token: T(), p_id: S.id, p_state: st }); } catch (e) { toast(errText(e)); }
+      if (body === lastPub && Date.now() - lastPubOk < 8000) return; lastPub = body;   // unchanged: re-sent every 8 s anyway, in case a write was lost
+      try { await rpc('ec_live_set', { p_token: T(), p_id: S.id, p_state: st }); lastPubOk = Date.now(); } catch (e) { toast(errText(e)); }
     };
     if (now) go(); else pubTimer = setTimeout(go, 250);
   }
@@ -224,7 +227,7 @@ export function liveConsole({ cls, token, onBack }) {
       ask: `<label>Question to ask (optional, shown on the projector)<br><input id="ap" maxlength="160" placeholder="e.g. Why is demand for one brand of bubble tea elastic?"></label>`,
       chain: `<label>Chain<br><select id="cc">${LV.CHAINS.map(c => `<option value="${esc(c.id)}">${esc(c.unit)} · ${esc(c.title.slice(0, 70))}</option>`).join('')}</select></label>`,
       peer: `<label>Paper 2 question<br><select id="pq2">${units('P2').flatMap(u => CONTENT[u.id].P2.map(q => `<option value="${q.id}" ${q.id === 'p26-analyse' ? 'selected' : ''}>${u.id} · ${q.marks} marks · ${esc(q.q.slice(0, 60))}</option>`)).join('')}</select></label>`,
-      breakout: `<label>Teams<br><select id="bt">${[2, 3, 4, 5, 6].map(n => `<option ${n === Math.min(6, Math.max(2, Math.ceil(here().length / 4))) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      breakout: `<label>Teams<br><select id="bt"><option value="s">Solo: everyone races alone</option>${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === Math.min(6, Math.max(2, Math.ceil(here().length / 4))) ? 'selected' : ''}>${n} teams</option>`).join('')}</select></label>
         <label>Minutes<br><select id="bm"><option>15</option><option selected>20</option><option>25</option></select></label><p class="note">Teams mix English levels. Each student uses their own device; any team member can answer for the team.</p>`
     }[k];
     box.innerHTML = `<div class="lv-form"><h3>${LV.KINDS[k].icon} ${esc(LV.KINDS[k].name)}</h3>${form}<button id="go">Start</button></div>`;
@@ -238,9 +241,10 @@ export function liveConsole({ cls, token, onBack }) {
       if (k === 'chain') newAct('chain', { chainId: $('#cc').value, reveal: false });
       if (k === 'peer') newAct('peer', { qid: $('#pq2').value, phase: 'write' });
       if (k === 'breakout') {
-        const n = +$('#bt').value; if (here().length < n) return toast(`${n} teams need at least ${n} students here.`);
-        const seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), n, seed);
-        newAct('breakout', { seed, teams: n, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
+        const solo = $('#bt').value === 's', n = solo ? here().length : +$('#bt').value, seed = Math.floor(Math.random() * 1e9);
+        if (!here().length || here().length < n) return toast(solo ? 'Nobody is here yet.' : `${n} teams need at least ${n} students here.`);
+        st.teams = solo ? LV.soloTeams(here(), seed) : LV.makeTeams(here(), n, seed);
+        newAct('breakout', { seed, teams: n, solo, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
       }
     };
   }
@@ -262,8 +266,10 @@ export function liveConsole({ cls, token, onBack }) {
     if (a.kind === 'chain') return `<h3>🔗 Chain building</h3><div class="row" style="gap:8px">${a.reveal ? '' : '<button data-c="revealc">Reveal the chain</button>'}${end}</div>`;
     if (a.kind === 'peer') return `<h3>🤝 Peer marking</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'write' ? '<button data-c="swap">Swap answers for marking</button>' : a.phase === 'mark' ? '<button data-c="return">Return the marks</button>' : ''}${end}</div>
       <p class="note">Nobody marks their own answer. Names are hidden from the marker.</p>`;
-    if (a.kind === 'breakout') return `<h3>🔐 Breakout · ${a.teams} teams</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? '<button data-c="bgo">Start the race</button><button class="alt" data-c="bshuffle">New teams</button>' : ''}
-      ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show results</button>' : ''}${end}</div>`;
+    if (a.kind === 'breakout') { const late = here().filter(m => !(m.user_id in st.teams)).length;
+      return `<h3>🔐 Breakout · ${a.solo ? `solo race, ${a.teams} students` : `${a.teams} teams`}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? `<button data-c="bgo">Start the race</button>${a.solo ? '' : '<button class="alt" data-c="bshuffle">New teams</button>'}` : ''}
+      ${late && a.phase !== 'end' ? `<button class="alt" data-c="badd">Add ${late} new arrival${late > 1 ? 's' : ''}</button>` : ''}
+      ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show results</button>' : ''}${end}</div>`; }
     return end;
   }
   function results() {
@@ -281,9 +287,9 @@ export function liveConsole({ cls, token, onBack }) {
         ${Object.entries(r.ans).map(([u, x]) => { const m = r.marks[u]; const off = m && Math.abs(m.marks - x.auto) >= 2;
           return `<tr><td>${esc(nameOf(u))}</td><td class="num">${m ? `${m.marks}/${q.marks}` : '–'}</td><td class="num">${x.auto}/${q.marks}${off ? ' <span class="chip gold">check</span>' : ''}</td><td>${esc(x.text.slice(0, 160))}</td></tr>`; }).join('')}</table></div>`; }
     else if (a.kind === 'breakout') {
-      box.innerHTML = `<h3>Teams</h3><div class="scroll"><table class="grid"><tr><th>Team</th><th>Members</th><th>Stall</th><th class="num">Wrong tries</th><th class="num">Hints</th><th class="num">Points</th></tr>
-        ${Array.from({ length: a.teams }, (_, t) => { const p = (a.prog || {})[t] || {}; const mem = Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u));
-          return `<tr><td>${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}</td><td>${mem.map(esc).join(', ')}</td><td>${p.done ? `escaped (${p.rank})` : p.stage >= LV.STATIONS.length ? 'cash box' : esc((LV.STATIONS[p.stage || 0] || {}).stall || '')}</td>
+      box.innerHTML = `<h3>${a.solo ? 'Students' : 'Teams'}</h3><div class="scroll"><table class="grid"><tr><th>${a.solo ? 'Student' : 'Team'}</th>${a.solo ? '' : '<th>Members</th>'}<th>Stall</th><th class="num">Wrong tries</th><th class="num">Hints</th><th class="num">Points</th></tr>
+        ${(a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t)).map(t => { const p = (a.prog || {})[t] || {}; const mem = Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u));
+          return `<tr><td>${a.solo ? esc(mem[0] || '') : `${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}`}</td>${a.solo ? '' : `<td>${mem.map(esc).join(', ')}</td>`}<td>${p.done ? `escaped (${p.rank})` : p.stage >= LV.STATIONS.length ? 'cash box' : esc((LV.STATIONS[p.stage || 0] || {}).stall || '')}</td>
             <td class="num">${Object.values(p.wrong || {}).reduce((x, y) => x + y, 0)}</td><td class="num">${(p.hints || []).length}</td><td class="num">${p.score || 0}</td></tr>`; }).join('')}</table></div>`;
     } else box.innerHTML = '';
   }
@@ -308,6 +314,7 @@ export function liveConsole({ cls, token, onBack }) {
       if (c === 'return') { a.phase = 'back'; fold(); publish(true); return draw(); }
       if (c === 'bshuffle') { a.seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), a.teams, a.seed); a.who = whoOf(a.teams); publish(true); return draw(); }
       if (c === 'bgo') { a.phase = 'run'; a.from = after; a.endsAt = Date.now() + a.minutes * 60000; fold(); publish(true); return draw(); }
+      if (c === 'badd') { const r = LV.addArrivals(st.teams, a.teams, here().map(m => m.user_id), a.solo); st.teams = r.teams; a.teams = r.n; a.who = whoOf(a.teams); fold(); publish(true); return draw(); }
       if (c === 'bplus') { a.endsAt += 120000; publish(true); return draw(); }
       if (c === 'bstop') { a.phase = 'end'; a.endsAt = null; a.cutoff = after; fold(); publish(true); return draw(); }
     }));
