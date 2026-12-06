@@ -3,13 +3,13 @@
 // the same activities from that state. Everything here is deterministic (seeded), so the console can rebuild a lesson
 // from its events after a reload, and every team or student gets the same question on every device.
 // Tested in tests/live.test.mjs.
-import { CONTENT, TRAPS } from './content.js?v=3e5bb133';
-import { SCENARIOS } from './u1s.js?v=3e5bb133';
-import { SCENARIOS2 } from './u2s.js?v=3e5bb133';
-import { genPed, PED_VOCAB } from './u26.js?v=3e5bb133';
-import { PED_SHAPES } from './peddia.js?v=3e5bb133';
-import { orderScore } from './bands.js?v=3e5bb133';
-import { markNumber, markShort } from './engine.js?v=3e5bb133';
+import { CONTENT, TRAPS } from './content.js?v=5e1383aa';
+import { SCENARIOS } from './u1s.js?v=5e1383aa';
+import { SCENARIOS2 } from './u2s.js?v=5e1383aa';
+import { genPed, PED_VOCAB } from './u26.js?v=5e1383aa';
+import { PED_SHAPES } from './peddia.js?v=5e1383aa';
+import { orderScore } from './bands.js?v=5e1383aa';
+import { markNumber, markShort } from './engine.js?v=5e1383aa';
 
 // ---------- seeds ----------
 export function seedOf(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
@@ -251,3 +251,26 @@ export function makeTeams(members, n, seed) {
   const out = {}; list.forEach((m, i) => { const round = Math.floor(i / n), k = i % n; out[m.user_id] = round % 2 ? n - 1 - k : k; });
   return out;
 }
+
+/** Solo breakout: every student is their own lane (own numbers, own code), in a random order */
+export function soloTeams(members, seed) {
+  return Object.fromEntries(shuffleSeeded(members.map(m => m.user_id).sort(), seedOf(seed)).map((u, i) => [u, i]));
+}
+/** Students who arrive after the teams are made: in solo each gets a new lane, otherwise they join the smallest team */
+export function addArrivals(teams, nTeams, uids, solo) {
+  const out = { ...teams }; let n = nTeams;
+  for (const u of uids) {
+    if (u in out) continue;
+    if (solo) { out[u] = n++; continue; }
+    const size = Array(n).fill(0); Object.values(out).forEach(t => size[t]++);
+    out[u] = size.indexOf(Math.min(...size));
+  }
+  return { teams: out, n };
+}
+/** A lane's icon and name: the team, or in solo the student's first name */
+export const laneLabel = (a, t) => (a.solo ? ['🏃', ((a.who || {})[t] || [])[0] || 'Student'] : TEAM_NAMES[t]);
+/** Lanes in race order: escaped first (by place), then furthest stall, then points */
+export const raceOrder = (a) => Array.from({ length: a.teams }, (_, t) => t).sort((x, y) => {
+  const p = (a.prog || {})[x] || {}, q = (a.prog || {})[y] || {};
+  return (q.done ? 1 : 0) - (p.done ? 1 : 0) || (p.rank || 99) - (q.rank || 99) || (q.stage || 0) - (p.stage || 0) || (q.score || 0) - (p.score || 0);
+});

@@ -453,3 +453,5 @@ body.bu-open{overflow:hidden}
 body.present header,body.present nav.tabbar{display:none}
 .lv-present{max-width:1200px;margin:0 auto;padding:24px;font-size:1.25rem}.lv-present .lv-q{font-size:2rem}.lv-present .lv-opt{font-size:1.3rem;min-height:72px}
 .lv-present .lv-code{font-size:6rem}.lv-present .lv-qr svg{width:260px;height:260px}.lv-present .lv-timer{font-size:2.4rem}.lv-present .lv-track span{width:52px;height:52px;font-size:1.6rem}
+.lv-race.solo{gap:4px}.lv-race.solo .lv-lane{grid-template-columns:minmax(80px,120px) 1fr auto}.lv-race.solo .lv-track span{width:30px;height:30px;font-size:1rem}
+.lv-present .lv-race.solo .lv-track span{width:40px;height:40px;font-size:1.25rem}

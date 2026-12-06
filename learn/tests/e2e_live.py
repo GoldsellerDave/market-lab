@@ -139,6 +139,22 @@ with sync_playwright() as pw:
     for p in lead.values(): p.wait_for_selector('text=You opened the cash box')
     ok('escaped (1)' in T.inner_text('#res') and 'escaped (2)' in T.inner_text('#res'), 'breakout: teacher table shows places')
     sc = T.locator('#res td.num').all_inner_texts(); ok(len(sc) >= 6, 'breakout: scores listed')
+    # ---- solo breakout: every student races alone with their own numbers
+    endact(); start('breakout', lambda: T.select_option('#bt', 's'))
+    for p in S: p.wait_for_selector('text=Solo race')
+    ok('solo race, 3 students' in T.inner_text('#ctl') and 'New teams' not in T.inner_text('#ctl'), 'solo: one lane per student')
+    lanes = {team_of(p) for p in S}; ok(lanes == {0, 1, 2}, f'solo: three lanes ({lanes})')
+    T.click('[data-c="bgo"]')
+    lead = {team_of(p): p for p in S}
+    for step in range(6):
+        for t, p in sorted(lead.items()):
+            try: p.wait_for_function(f"(window.__live.st.act.prog||{{}})[{t}] ? (window.__live.st.act.prog[{t}].stage >= {step} || window.__live.st.act.prog[{t}].done) : {step} === 0", timeout=12000)
+            except Exception: print('DEBUG', step, t, p.evaluate('JSON.stringify(window.__live.st.act.prog)'), p.inner_text('main')[:400]); raise
+            if p.evaluate(f'!!(window.__live.st.act.prog[{t}]||{{}}).done'): continue
+            solve_stall(p)
+    P.wait_for_function("document.querySelector('#pv').innerText.includes('3 of 3 have escaped')", timeout=15000)
+    names = P.inner_text('#pv'); ok(all(n in names for n in ('An', 'Tony', 'Mia')), 'solo: projector lanes show first names'); shot(P, 'projector-solo')
+    ok('Student' in T.inner_text('#res') and 'escaped (1)' in T.inner_text('#res'), 'solo: teacher table by student')
     # ---- resume: reload the console mid-lesson
     T.reload(); T.wait_for_selector('#golive'); T.click('#golive'); T.wait_for_selector('.lv-codeinline'); ok(T.inner_text('.lv-codeinline') == code, 'resume: same lesson and code after a reload')
     ok(T.locator('[data-c="end"]').count() == 1 and 'Breakout' in T.inner_text('#ctl'), 'resume: the running activity is rebuilt')
