@@ -1,12 +1,12 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=5e1383aa';
-import { $, $$, esc, view, toast } from './ui.js?v=5e1383aa';
-import * as LV from './live.js?v=5e1383aa';
-import * as L from './log.js?v=5e1383aa';
-import { kcFor } from './kcmap.js?v=5e1383aa';
-import { markShort } from './engine.js?v=5e1383aa';
+import { rpc, errText, token, DEMO } from './api.js?v=9b65a8ea';
+import { $, $$, esc, view, toast } from './ui.js?v=9b65a8ea';
+import * as LV from './live.js?v=9b65a8ea';
+import * as L from './log.js?v=9b65a8ea';
+import { kcFor } from './kcmap.js?v=9b65a8ea';
+import { markShort } from './engine.js?v=9b65a8ea';
 
 const LETTERS = 'ABCDEF';
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
@@ -55,8 +55,8 @@ export function liveStudent({ code, band, onLeave }) {
       st = r.state; ver = r.version; recvAt = Date.now();
       if (DEMO) window.__live = { st, me };   // lets the automated tests read the state (demo mode only)
       const a = st.act, nowPhase = sig(st);
-      const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-      if (!a || a.id !== prevAct || nowPhase !== prevPhase || !typing) draw();
+      // Redraw only when something this student sees has changed (not on every publish), keeping the scroll position
+      if (!a || a.id !== prevAct || nowPhase !== prevPhase) { const y = a && a.id === prevAct ? window.scrollY : 0; draw(); if (y) window.scrollTo(0, y); }
     }
     tickTimers(); resend();
   }
@@ -65,7 +65,7 @@ export function liveStudent({ code, band, onLeave }) {
   function sig(x) {
     const a = x && x.act; if (!a) return '';
     const t = x.teams && x.teams[me];
-    return [a.phase, a.i, a.reveal, a.show, a.pick, a.thinkEnds, a.spot, t, a.prog && t != null ? JSON.stringify(a.prog[t]) : '', a.assign ? !!a.assign[me] : '', a.back ? JSON.stringify(a.back[me] || null) : ''].join('|');
+    return [a.phase, a.i, a.reveal, a.show, a.show ? JSON.stringify(a.res) : '', JSON.stringify(a.board || ''), a.endsAt, a.pick, a.thinkEnds, a.spot, t, a.prog && t != null ? JSON.stringify(a.prog[t]) : '', a.assign ? !!a.assign[me] : '', a.back ? JSON.stringify(a.back[me] || null) : ''].join('|');
   }
   function tickTimers() { $$('[data-left]').forEach(el => { const s = left(+el.dataset.left); el.textContent = fmtT(s); el.classList.toggle('low', s <= 5); }); }
   setInterval(() => { if (!ended && st) tickTimers(); }, 500);
