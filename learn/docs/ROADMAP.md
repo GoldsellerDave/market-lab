@@ -54,6 +54,7 @@ partner schools.
 | Earlier answers (since 3 Nov 2026) unpacked for research (`ec_hist_steps`) | done; `schema_research.sql` to be run |
 | Admin Research page: DataShop export, learning curves, item statistics, BKT, AFM with a coarse baseline map; alternative skill maps; anonymous ids with a secret salt | done; `schema_research.sql` to be run |
 | Experiment groups table (`ec_conditions`), read by the app at sign-in | built; assigning students is a decision for David |
+| Live-session engine, brought forward from Phase 2 at David's request (7 Dec 2026): code and QR joining, projector view, resume after a reload; live quiz, poll, everyone writes, cold call (fair picker, wait time, no opt out), chain building, peer marking, the 2.6 breakout (Night Market Elasticity Escape); Market Town linked | done; `schema_live.sql` to be run |
 | Server-side marking (correctness decided by the server, not the browser) | later (commercial list) |
 | **Private repo** (answers and pilot tests must not be public) | decision for David (cost) |
 | **Staging copy** (changes reach students only after checks) | decision for David (cost) |
@@ -74,6 +75,9 @@ feature), external pre and post tests, learning curves per skill, surveys. See P
 - **Live-session engine:** teacher controls, projector view, student devices by code or QR, reconnect and resume; plug-ins:
   live quiz, poll, chain building, structured questioning (random fair picker, wait time, no opt out), peer marking, Market
   Town, the breakout. Every live answer goes to the same event log.
+  First version built in Phase 0 (see the table): the console polls students' answers and publishes the shared state
+  every 1.5 s (no websockets yet). Still to do here: Supabase Realtime for instant updates in large classes, more
+  breakouts (one per unit), and moving the live answer events into the research export.
 - **Content as data:** questions, scenarios and diagrams become versioned data with stable ids, shared by both modes.
 - **Peer marking** with student-facing mark schemes; **Vietnamese reasoning credited in practice mode**; printable export;
   scheme-of-work dates.

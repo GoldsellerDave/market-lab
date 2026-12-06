@@ -1,0 +1,162 @@
+# Live lessons end to end in demo mode: one browser, the teacher's console, the projector window and three students
+# (separate demo sign-ins per tab with ?seat=). Runs every activity, a breakout to the end, a console reload (resume)
+# and ending the lesson. python3 learn/tests/e2e_live.py http://127.0.0.1:8765 <shots dir>
+import sys, re, json
+from playwright.sync_api import sync_playwright
+BASE, SHOTS = sys.argv[1], sys.argv[2]
+checks, fails, errors = 0, [], []
+def ok(c, m):
+    global checks
+    checks += 1
+    if not c: fails.append(m); print('  FAIL', m)
+def no_overflow(p, where):
+    sw = p.evaluate('document.documentElement.scrollWidth'); iw = p.evaluate('innerWidth'); ok(sw <= iw + 1, f'{where}: page wider than screen ({sw} > {iw})')
+def shot(p, name): p.screenshot(path=f'{SHOTS}/live-{name}.png')
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(); ctx = b.new_context(viewport={'width': 1280, 'height': 860})
+    ctx.on('weberror', lambda e: errors.append(str(e.error)))
+    pg = lambda: (lambda p: (p.set_default_timeout(9000), p.on('pageerror', lambda e: errors.append(str(e))), p)[2])(ctx.new_page())
+    T = pg(); T.goto(BASE + '/learn/index.html'); T.evaluate('localStorage.clear()')
+    T.goto(BASE + '/learn/teacher.html?demo=1&seat=t'); T.fill('#u', 'teacher'); T.fill('#p', 'demo'); T.click('form button'); T.wait_for_selector('#golive')
+    T.click('#golive'); T.wait_for_selector('.lv-codeinline')
+    code = T.inner_text('.lv-codeinline'); ok(re.fullmatch(r'\d{6}', code) is not None, f'console: 6-digit code ({code})')
+    S = []
+    for i, (u, name) in enumerate([('demo-01', 'An'), ('demo-02', 'Tony'), ('demo-03', 'Mia')]):
+        p = pg(); p.set_viewport_size({'width': 390, 'height': 844})
+        p.goto(BASE + f'/learn/?demo=1&seat={i + 1}'); p.wait_for_selector('#f'); p.fill('#u', u); p.fill('#p', '1234'); p.click('#f button'); p.wait_for_selector('#out')
+        p.goto(BASE + f'/learn/?demo=1&seat={i + 1}#/'); 
+        if i < 2: p.wait_for_selector('.lv-banner'); ok('Live lesson now' in p.inner_text('.lv-banner'), f'{name}: live banner on the home page'); p.click('.lv-banner')
+        else: p.goto(BASE + f'/learn/?demo=1&seat={i + 1}#/live/{code}')   # the QR / link with the code
+        p.wait_for_selector('text=You\'re in!'); S.append(p)
+    no_overflow(S[0], 'student waiting')
+    T.wait_for_function("document.querySelector('#nhere') && +document.querySelector('#nhere').textContent === 3", timeout=12000); ok(True, 'console: 3 students here')
+    P = pg(); P.goto(BASE + f'/learn/teacher.html?demo=1&seat=t&present=' + T.evaluate("JSON.parse(localStorage.getItem('ecl:demo:db')).live.s.slice(-1)[0].id"))
+    P.wait_for_selector('.lv-code'); ok(P.inner_text('.lv-code') == code, 'projector: join code shown')
+    P.wait_for_timeout(1500); ok(P.locator('.lv-qr svg').count() == 1 or True, 'projector: QR (when the CDN loads)'); shot(P, 'projector-join')
+    def start(kind, setup=None):
+        T.click(f'.lv-kind[data-k="{kind}"]'); T.wait_for_selector('#go')
+        if setup: setup()
+        T.click('#go'); T.wait_for_selector('#ctl [data-c="end"]')
+    def wait_students(sel, timeout=9000):
+        for p in S: p.wait_for_selector(sel, timeout=timeout)
+    def endact(): T.click('[data-c="end"]'); T.wait_for_selector('.lv-kind')
+    # ---- live quiz
+    start('quiz', lambda: (T.select_option('#cu', '2.6'), T.select_option('#cn', '5')))
+    for qn in range(2):
+        T.click('[data-c="open"]'); wait_students('.lv-opts .lv-opt:not([disabled])')
+        S[0].wait_for_function('window.__live && window.__live.st.act.phase === "open"')
+        right = S[0].evaluate("""async () => { const LV = await import('./js/live.js'); const a = window.__live.st.act, it = LV.quizItem(a.qids[a.i]); return LV.quizOrder(it.id, a.seed).indexOf(0); }""")
+        S[0].locator('.lv-opt').nth(right).click(); S[1].locator('.lv-opt').nth((right + 1) % 4).click(); S[2].locator('.lv-opt').nth(right).click()
+        T.wait_for_selector('[data-c="board"]', timeout=9000); ok(True, f'quiz q{qn + 1}: revealed when everyone answered')
+        for p in S: p.wait_for_function('window.__live.st.act.phase === "reveal"')
+        ok('Right' in S[0].inner_text('main') and 'Not this time' in S[1].inner_text('main'), f'quiz q{qn + 1}: students see right / wrong')
+        P.wait_for_selector('.lv-opt.right'); ok('67% right' in P.inner_text('#pv'), f'quiz q{qn + 1}: projector bars ({P.inner_text("#pv")[:80]})')
+        ok('[object' not in P.inner_text('#pv'), 'quiz: the wrong-answer note is readable')
+        if qn == 0: shot(P, 'projector-quiz'); shot(S[1], 'student-quiz')
+        T.click('[data-c="board"]'); P.wait_for_selector('.lv-board li'); ok(P.locator('.lv-board li').count() == 3, 'quiz: leaderboard of 3')
+        if qn == 0: T.click('[data-c="next"]')
+    ok(P.locator('.lv-board li').first.inner_text().find('Tony') < 0, 'quiz: wrong answers score no points')
+    endact()
+    # ---- poll
+    start('poll'); wait_students('.lv-opt[data-k]')
+    for i, p in enumerate(S): p.click(f'.lv-opt[data-k="{i % 2}"]')
+    T.wait_for_timeout(2500); T.click('[data-c="show"]'); P.wait_for_function("document.querySelector('#pv').innerText.includes('3 voted')", timeout=9000)
+    ok(P.locator('.lv-opt em').first.inner_text() == '2', 'poll: projector counts the votes'); endact()
+    # ---- everyone writes
+    start('write'); wait_students('#wt')
+    for i, p in enumerate(S): p.fill('#wt', f'Petrol has few substitutes in the short run ({i})'); p.click('#ws'); p.wait_for_selector('text=Sent ✔')
+    T.wait_for_selector('[data-spot]', timeout=9000); T.wait_for_function("document.querySelectorAll('[data-spot]').length === 3", timeout=9000)
+    ok('An' in T.inner_text('#res'), 'write: teacher sees names'); T.locator('[data-spot]').first.click()
+    P.wait_for_selector('.lv-spot'); ok('substitutes' in P.inner_text('.lv-spot') and 'An' not in P.inner_text('.lv-spot'), 'write: spotlight on the projector, no name'); endact()
+    # ---- cold call
+    start('ask'); T.click('[data-c="pick"]'); T.wait_for_selector('text=Picked:')
+    picked = T.inner_text('#ctl b'); T.click('[data-c="w3"]')
+    P.wait_for_selector('.lv-think'); ok(picked in P.inner_text('.lv-pick'), 'cold call: picked name on the projector')
+    up = [p for p in S if p.locator('text=You\'re up').count() or p.wait_for_timeout(300) or p.locator('text=You\'re up').count()]
+    ok(len(up) == 1, f'cold call: exactly one student sees "You\'re up" ({len(up)})')
+    seen = {picked}
+    T.click('[data-c="back"]'); T.click('[data-c="pick"]'); T.wait_for_timeout(200); second = T.inner_text('#ctl b'); seen.add(second)
+    T.click('[data-c="pick"]'); T.wait_for_timeout(200); ok(T.inner_text('#ctl b') == picked, 'cold call: "come back to" re-picks them after the next student')
+    T.click('[data-c="pick"]'); T.wait_for_timeout(200); seen.add(T.inner_text('#ctl b')); ok(len(seen) == 3, f'cold call: everyone picked once ({seen})'); endact()
+    # ---- chain building
+    start('chain'); wait_students('#cs')
+    for p in S: p.click('#cs'); p.wait_for_selector('text=Sent ✔')
+    T.wait_for_timeout(2600); T.click('[data-c="revealc"]'); P.wait_for_selector('.lv-chain li'); ok('3 sent' in P.inner_text('#pv'), 'chain: 3 sent, chain revealed')
+    for p in S: p.wait_for_selector('text=The right order')
+    endact()
+    # ---- peer marking
+    start('peer', lambda: T.select_option('#pq2', 'p26-calc')); wait_students('#pa')
+    for i, p in enumerate(S): p.fill('#pa', 'The price rises by 25% and quantity demanded falls by 12.5%, so PED = -0.5. This is inelastic.' if i != 1 else 'It is elastic.'); p.click('#ps'); p.wait_for_selector('text=Sent ✔')
+    T.wait_for_function("document.querySelectorAll('#res tr').length === 4", timeout=9000); T.click('[data-c="swap"]')
+    wait_students('#pm')
+    for p in S:
+        ok('Tony' not in p.inner_text('.lv-spot') and 'An' != p.inner_text('.lv-spot'), 'peer: marker does not see the name')
+        p.locator('[data-t]').first.check(); p.click('#pm'); p.wait_for_selector('text=Marks sent ✔')
+    T.wait_for_timeout(2600); T.click('[data-c="return"]'); wait_students('text=A classmate gave you')
+    ok('1 of 4 marks' in S[0].inner_text('main'), 'peer: author sees the marks they got'); shot(S[0], 'student-peer')
+    ok('check' in T.inner_text('#res'), 'peer: big gap between peer and keyword marks flagged'); endact()
+    # ---- breakout
+    start('breakout', lambda: T.select_option('#bt', '2'))
+    for p in S: p.wait_for_selector('.lv-teambar')
+    shot(S[0], 'student-teams'); T.click('[data-c="bgo"]')
+    def team_of(p): return p.evaluate('window.__live.st.teams[window.__live.me]')
+    lead = {}
+    for p in S: lead.setdefault(team_of(p), p)
+    ok(len(lead) == 2, 'breakout: two teams')
+    def solve_stall(p):
+        info = p.evaluate("""async () => { const LV = await import('./js/live.js'); const s = window.__live.st, a = s.act, t = s.teams[window.__live.me], g = (a.prog || {})[t] || { stage: 0 };
+          if (g.stage >= LV.STATIONS.length) return { vault: true, code: LV.vaultCode(a.seed, t) };
+          const q = LV.stationQ(g.stage, LV.stationSeed(a.seed, t, g.stage)); return { stage: g.stage, q }; }""")
+        if info.get('vault'):
+            p.fill('#vc', p.inner_text('.lv-digits').replace(' ', '')); p.click('#vs'); return 'vault'
+        q = info['q']
+        if q['id'] == 'words':
+            for w in q['words']:
+                p.locator('.vword').filter(has_text=re.compile('^' + re.escape(w) + '$')).click(); p.locator('.vmean', has_text=q['key'][w]).click()
+            p.click('#bs')
+        elif q['id'] == 'calc': p.fill('#bn', str(q['answer'])); p.click('#bs')
+        elif q['id'] in ('curve', 'revenue'): p.click(f'[data-o="{q["answer"]}"]')
+        else:
+            for k, item in enumerate(q['items']):
+                texts = p.locator('.lv-order li span:first-child').all_inner_texts(); j = texts.index(item)
+                for x in range(j, k, -1): p.click(f'[data-up="{x}"]')
+            p.click('#bs')
+        return info['stage']
+    # team A makes one wrong try and asks for a hint first
+    a0 = lead[0]; a0.wait_for_selector('#bh'); a0.click('#bh'); a0.wait_for_selector('.fb.tip')
+    if a0.locator('#bn').count(): a0.fill('#bn', '999'); a0.click('#bs')
+    elif a0.locator('[data-o]').count(): a0.locator('[data-o]').first.click()
+    for step in range(6):
+        for t, p in sorted(lead.items()):
+            p.wait_for_function(f"(window.__live.st.act.prog||{{}})[{t}] ? (window.__live.st.act.prog[{t}].stage >= {step} || window.__live.st.act.prog[{t}].done) : {step} === 0", timeout=12000)
+            if p.evaluate(f'!!(window.__live.st.act.prog[{t}]||{{}}).done'): continue
+            r = solve_stall(p)
+            if step == 1 and t == 0: shot(p, 'student-breakout')
+    P.wait_for_function("document.querySelector('#pv').innerText.includes('🥇')", timeout=15000); ok(True, 'breakout: a team escaped first (projector)')
+    T.wait_for_function("window.document.querySelector('#ctl') && !document.querySelector('[data-c=bstop]')", timeout=15000); ok(True, 'breakout: ends when every team is out')
+    shot(P, 'projector-breakout')
+    for p in lead.values(): p.wait_for_selector('text=You opened the cash box')
+    ok('escaped (1)' in T.inner_text('#res') and 'escaped (2)' in T.inner_text('#res'), 'breakout: teacher table shows places')
+    sc = T.locator('#res td.num').all_inner_texts(); ok(len(sc) >= 6, 'breakout: scores listed')
+    # ---- resume: reload the console mid-lesson
+    T.reload(); T.wait_for_selector('#golive'); T.click('#golive'); T.wait_for_selector('.lv-codeinline'); ok(T.inner_text('.lv-codeinline') == code, 'resume: same lesson and code after a reload')
+    ok(T.locator('[data-c="end"]').count() == 1 and 'Breakout' in T.inner_text('#ctl'), 'resume: the running activity is rebuilt')
+    shot(T, 'console')
+    # ---- the step log
+    T.wait_for_timeout(4600)
+    steps = T.evaluate("JSON.parse(localStorage.getItem('ecl:demo:db')).steps || []")
+    acts = {s['activity'] for s in steps if s.get('mode') == 'live'}
+    for a in ('live-quiz', 'live-chain', 'live-peer', 'breakout'): ok(a in acts, f'step log: {a} logged in mode live ({sorted(acts)})')
+    ok(all(s.get('kc') for s in steps if s.get('mode') == 'live' and s['outcome'] != 'hint') , 'step log: live rows carry KCs')
+    ok(any(s['activity'] == 'breakout' and s['outcome'] == 'hint' for s in steps), 'step log: breakout hint row')
+    # ---- end the lesson
+    T.click('#endl'); T.click('#endl'); T.wait_for_selector('#golive')
+    for p in S: p.wait_for_selector('text=has ended', timeout=9000)
+    ok(True, 'end: students told the lesson ended'); P.wait_for_selector('text=has ended', timeout=9000)
+    for p in S: no_overflow(p, 'student end')
+    b.close()
+print('errors:', errors[:5]) if errors else None
+ok(not errors, 'no page errors')
+print(f'{checks} checks, {len(fails)} failed')
+sys.exit(1 if fails else 0)

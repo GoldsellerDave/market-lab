@@ -1,31 +1,32 @@
 // Student app, laid out like Checkpoint Quest: navy header with XP, bottom tabs (Home, Units, Review, Games, Me),
 // Home with Today's workout, unit pages with a Mission, and the activities of every built unit (2.4, 2.5).
-import { rpc, token, DEMO, errText, aiMark } from './api.js?v=40f10be7';
-import { $, $$, esc, view, toast, pct, pref, busy, ago } from './ui.js?v=40f10be7';
-import { UNITS, ACTIVITIES, SECTIONS } from './units.js?v=40f10be7';
-import * as E from './engine.js?v=40f10be7';
-import { CONTENT, TRAPS, GLOSSARY, P2_KC } from './content.js?v=40f10be7';
-import { BASELINE, BASELINE_N } from './u1.js?v=40f10be7';
-import { bandOf, BANDS, BAND_NAMES, BASE_UNIT, baselineBand, plainChain, gapsOf, orderScore, marksFor, UP_AFTER } from './bands.js?v=40f10be7';
-import { createPPC } from './ppc.js?v=40f10be7';
-import * as S from './sound.js?v=40f10be7';
-import * as EM from './eengine.js?v=40f10be7';
-import { EBANK, EREADY } from './ebank.js?v=40f10be7';
-import * as Cel from './celebrate.js?v=40f10be7';
-import { SCEN_BY_UNIT, scenAct, CAST, SCEN_CAST, SORT_EXAMPLE } from './u1s.js?v=40f10be7';
-import { scene } from './scenes.js?v=40f10be7';
-import { SHIFTS } from './u25.js?v=40f10be7';
-import { SHIFT_EVENTS as SHIFT_EVENTS2 } from './u2.js?v=40f10be7';
-import { genEq, nextEqKind, LEARN_MARKET } from './u24.js?v=40f10be7';
-import { genPed, nextPedKind, fmt as pfmt, PED_BLOCK, PED_DIAG, diagnosePed, PED_VERSION, PED_VOCAB } from './u26.js?v=40f10be7';
-import * as L from './log.js?v=40f10be7';
-import { kcFor, stepName } from './kcmap.js?v=40f10be7';
-import { PED_SHAPES, pedCurveSVG, REV_GOODS, revenueSVG, revM } from './peddia.js?v=40f10be7';
-import { createDiagram } from './diagram.js?v=40f10be7';
-import { createCurve } from './curve.js?v=40f10be7';
-import { PAPERS, PAPER_KEYS, paperHome, paperRun, paperName } from './papers.js?v=40f10be7';
-import { icon, tile } from './icons.js?v=40f10be7';
-import { mission as missionOf, checkBest as checkBestOf, CHECK_PASS, checkN, BADGE } from './mission.js?v=40f10be7';
+import { rpc, token, DEMO, errText, aiMark } from './api.js?v=3e5bb133';
+import { $, $$, esc, view, toast, pct, pref, busy, ago } from './ui.js?v=3e5bb133';
+import { UNITS, ACTIVITIES, SECTIONS } from './units.js?v=3e5bb133';
+import * as E from './engine.js?v=3e5bb133';
+import { CONTENT, TRAPS, GLOSSARY, P2_KC } from './content.js?v=3e5bb133';
+import { BASELINE, BASELINE_N } from './u1.js?v=3e5bb133';
+import { bandOf, BANDS, BAND_NAMES, BASE_UNIT, baselineBand, plainChain, gapsOf, orderScore, marksFor, UP_AFTER } from './bands.js?v=3e5bb133';
+import { createPPC } from './ppc.js?v=3e5bb133';
+import * as S from './sound.js?v=3e5bb133';
+import * as EM from './eengine.js?v=3e5bb133';
+import { EBANK, EREADY } from './ebank.js?v=3e5bb133';
+import * as Cel from './celebrate.js?v=3e5bb133';
+import { SCEN_BY_UNIT, scenAct, CAST, SCEN_CAST, SORT_EXAMPLE } from './u1s.js?v=3e5bb133';
+import { scene } from './scenes.js?v=3e5bb133';
+import { SHIFTS } from './u25.js?v=3e5bb133';
+import { SHIFT_EVENTS as SHIFT_EVENTS2 } from './u2.js?v=3e5bb133';
+import { genEq, nextEqKind, LEARN_MARKET } from './u24.js?v=3e5bb133';
+import { genPed, nextPedKind, fmt as pfmt, PED_BLOCK, PED_DIAG, diagnosePed, PED_VERSION, PED_VOCAB } from './u26.js?v=3e5bb133';
+import * as L from './log.js?v=3e5bb133';
+import { kcFor, stepName } from './kcmap.js?v=3e5bb133';
+import { liveStudent } from './slive.js?v=3e5bb133';
+import { PED_SHAPES, pedCurveSVG, REV_GOODS, revenueSVG, revM } from './peddia.js?v=3e5bb133';
+import { createDiagram } from './diagram.js?v=3e5bb133';
+import { createCurve } from './curve.js?v=3e5bb133';
+import { PAPERS, PAPER_KEYS, paperHome, paperRun, paperName } from './papers.js?v=3e5bb133';
+import { icon, tile } from './icons.js?v=3e5bb133';
+import { mission as missionOf, checkBest as checkBestOf, CHECK_PASS, checkN, BADGE } from './mission.js?v=3e5bb133';
 const mission = (u, hist = history) => missionOf(u, hist), checkBest = (u, hist = history) => checkBestOf(u, hist);
 
 let me = null, history = [], U = '2.5';
@@ -262,8 +263,15 @@ function workoutCard() {
 }
 
 // ---------- Home ----------
+// A banner on the home page while the class has a live lesson open
+function liveBanner() {
+  rpc('ec_live_find', { p_token: token.get() }).then(f => {
+    if (!f || !$('.hero') || location.hash.replace(/^#\/?/, '') !== '' || $('.lv-banner')) return;
+    $('.hero').insertAdjacentHTML('afterend', `<a class="lv-banner" href="#/live">🔴 <b>Live lesson now</b><span>${esc(f.title || 'Join your class')}</span><em>Join →</em></a>`);
+  }).catch(() => {});
+}
 function home() {
-  nav('');
+  nav(''); setTimeout(liveBanner, 0);
   const fu = focusUnit(), st = streak(), xp = E.xpTotals(history), due = reviewDue(history).length;
   let h = `<div class="narrow"><div class="hero"><p class="eyebrow">Class ${esc((me.class_code || '').toUpperCase())}</p><h1>Hi, ${esc(me.display_name)}</h1></div>`;
   if (!fu) h += `<div class="panel"><b>No units are open yet.</b><p class="note">Your teacher will open the first unit when the class starts it.</p></div>`;
@@ -2042,7 +2050,9 @@ function cityView(only) {
 
 // ---------- router ----------
 const ACT = { learn, shift: () => shift(), eqm: () => eqm(), ped: () => ped(), mcq: () => mcq(), data, check: checkpoint, p2, ppc: () => ppcRun() };
+let liveH = null;   // the live lesson page's poller, stopped when the student goes elsewhere
 function route() {
+  if (liveH) { liveH.stop(); liveH = null; }
   if (!me) return login();
   if (me.must_change) return changePin(true);
   const [a, u, act, sub] = location.hash.replace(/^#\/?/, '').split('/');
@@ -2054,6 +2064,7 @@ function route() {
   }
   if (a === 'review') return u === 'go' ? reviewRun() : reviewView();
   if (a === 'games') return gamesView();
+  if (a === 'live') { nav(''); wide(false); liveH = liveStudent({ code: /^\d{6}$/.test(u || '') ? u : null, band: band(), onLeave: () => go('#/') }); return; }
   if (a === 'me') return meView(u || 'stats');
   const unit = UNITS.find(x => x.id === u);
   if (a === 'u' && unit && unit.paper && PAPERS[u] && (me.open_units || []).includes(u)) {

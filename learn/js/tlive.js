@@ -1,0 +1,322 @@
+// Teacher console › Live lesson, and the projector view (teacher.html?present=<session id>).
+// The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
+// publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
+// A reload rebuilds everything from the session's events (resume).
+import { rpc, errText, DEMO } from './api.js?v=3e5bb133';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=3e5bb133';
+import * as LV from './live.js?v=3e5bb133';
+import { UNITS } from './units.js?v=3e5bb133';
+import { CONTENT } from './content.js?v=3e5bb133';
+
+const T_TICK = 1500;
+const PRESENT_S = 40;   // seen in the last 40 s = here
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
+const leftOf = a => (a && a.endsAt ? Math.max(0, Math.round((a.endsAt - Date.now()) / 1000)) : null);
+const pctx = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+const LETTERS = 'ABCDEF';
+const joinUrl = code => { const u = new URL('index.html', location.href); if (DEMO) u.searchParams.set('demo', '1'); u.hash = '#/live/' + code; return u.href; };
+
+// QR code for the join link (qrcode-generator from a CDN; the code alone still works if it cannot load)
+let qrLib = null;
+function qrSvg(text, px = 200) {
+  if (!window.qrcode) {
+    if (!qrLib) qrLib = new Promise(res => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = res; s.onerror = res; document.head.append(s); });
+    return '';
+  }
+  try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: Math.max(2, Math.floor(px / (q.getModuleCount() + 8))), margin: 4, scalable: true }); } catch { return ''; }
+}
+
+// ---------- what the projector (and the console's preview) shows ----------
+export function publicView(st, now = Date.now()) {
+  const a = st.act;
+  if (!a) return `<div class="lv-join"><p class="eyebrow">Join the live lesson</p><div class="lv-code">${esc(st.code)}</div>
+    <p>Open <b>EcoLogic Learn</b>, sign in, and tap <b>Join live lesson</b> (or enter the code).</p><div class="lv-qr" data-qr="${esc(joinUrl(st.code))}"></div>
+    <p class="note">${st.here || 0} joined</p></div>`;
+  const timer = a.endsAt ? `<div class="lv-timer ${leftOf(a) <= 5 ? 'low' : ''}" data-ends="${a.endsAt}">${fmtT(leftOf(a))}</div>` : '';
+  const head = `<div class="lv-top"><span class="chip">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</span><span class="lv-small">Code ${esc(st.code)}</span>${timer}</div>`;
+  if (a.kind === 'quiz') {
+    const it = LV.quizItem(a.qids[a.i]), order = LV.quizOrder(it.id, a.seed), r = a.res || {};
+    if (a.phase === 'board') return head + `<h2 class="lv-q">Leaderboard after question ${a.i + 1} of ${a.qids.length}</h2>${board(a.board)}`;
+    const reveal = a.phase === 'reveal';
+    return head + `<p class="lv-small">Question ${a.i + 1} of ${a.qids.length}${a.phase === 'open' ? ` · ${r.n || 0} answered` : ''}</p><h2 class="lv-q">${esc(it.stem)}</h2>
+      <div class="lv-opts">${order.map((k, j) => { const o = it.options[k], c = reveal ? (r.counts || [])[k] || 0 : 0;
+        return `<div class="lv-opt l${j} ${reveal ? (o.right ? 'right' : 'dim') : ''}"><b>${LETTERS[j]}</b><span>${esc(o.t)}</span>${reveal ? `<em>${c}</em><i style="width:${pctx(c, r.n)}%"></i>` : ''}</div>`; }).join('')}</div>
+      ${reveal ? `<p class="lv-small">${pctx(r.right, r.n)}% right.${r.trapText ? ` Most chosen wrong answer: <b>${esc(r.trapText)}</b>` : ''}</p>` : ''}`;
+  }
+  if (a.kind === 'poll') {
+    const r = a.res || {};
+    return head + `<h2 class="lv-q">${esc(a.q)}</h2><div class="lv-opts">${a.options.map((o, k) => { const c = (r.counts || [])[k] || 0;
+      return `<div class="lv-opt l${k}"><b>${LETTERS[k]}</b><span>${esc(o)}</span>${a.show ? `<em>${c}</em><i style="width:${pctx(c, r.n)}%"></i>` : ''}</div>`; }).join('')}</div>
+      <p class="lv-small">${r.n || 0} voted${a.show ? '' : ' · results hidden'}</p>`;
+  }
+  if (a.kind === 'write') return head + `<h2 class="lv-q">${esc(a.prompt)}</h2><p class="lv-small">${(a.res || {}).n || 0} answers in</p>
+    ${a.spot ? `<blockquote class="lv-spot">“${esc(a.spot)}”</blockquote>` : '<p class="note">Everyone writes an answer on their device.</p>'}`;
+  if (a.kind === 'ask') return head + `${a.prompt ? `<h2 class="lv-q">${esc(a.prompt)}</h2>` : ''}
+    ${a.thinkEnds && a.thinkEnds > now ? `<div class="lv-think">Everyone think…<div class="lv-timer big" data-ends="${a.thinkEnds}">${fmtT(Math.round((a.thinkEnds - now) / 1000))}</div></div>` : ''}
+    ${a.pickName ? `<div class="lv-pick">🎯 ${esc(a.pickName)}</div>` : '<p class="note">Anyone could be picked. Think of your answer.</p>'}`;
+  if (a.kind === 'chain') {
+    const ch = LV.chainById(a.chainId), r = a.res || {};
+    return head + `<h2 class="lv-q">${esc(ch.title)}</h2><p class="lv-small">${r.n || 0} sent · ${pctx(r.full, r.n)}% fully right</p>
+      ${a.reveal ? `<ol class="lv-chain">${ch.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>${r.hardest ? `<p class="lv-small">Most often in the wrong place: <b>${esc(r.hardest.text)}</b></p>` : ''}`
+      : '<p class="note">Put the links in order on your device.</p>'}`;
+  }
+  if (a.kind === 'peer') {
+    const q = LV.peerQuestion(a.qid), r = a.res || {};
+    const ph = { write: 'Write your answer', mark: 'Mark the answer you were given, using the mark scheme', back: 'Read the marks you got' }[a.phase];
+    return head + `<h2 class="lv-q">${esc(q.q)} <span class="chip">${q.marks} marks</span></h2><p class="lv-step">${esc(ph)}</p>
+      <p class="lv-small">${r.answers || 0} answers · ${r.marked || 0} marked</p>${a.phase === 'back' && q.chain ? `<ol class="lv-chain">${q.chain.map(l => `<li>${esc(l.replace(/[{}]/g, ''))}</li>`).join('')}</ol>` : ''}`;
+  }
+  if (a.kind === 'breakout') return head + breakoutBoard(a);
+  return head;
+}
+function board(rows) {
+  return `<ol class="lv-board">${(rows || []).map((r, i) => `<li><b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span>${esc(r.name)}</span><em>${r.pts}</em></li>`).join('') || '<li>No answers yet</li>'}</ol>`;
+}
+function breakoutBoard(a) {
+  const P = a.prog || {}, n = LV.STATIONS.length + 1;
+  return `<h2 class="lv-q">🔐 Night Market Elasticity Escape</h2><p class="lv-small">Five stalls, five digits: open the cash box first!</p>
+    <div class="lv-race">${Array.from({ length: a.teams }, (_, t) => { const p = P[t] || { stage: 0, score: 0 }, [ic, nm] = LV.TEAM_NAMES[t];
+      const at = p.done ? n : p.stage;
+      return `<div class="lv-lane"><span class="lv-team">${ic} ${esc(nm)}</span><div class="lv-track">${LV.STATIONS.map((s, i) => `<span class="${i < at ? 'done' : i === at ? 'here' : ''}" title="${esc(s.stall)}">${s.icon}</span>`).join('')}
+        <span class="${p.done ? 'done' : at === n - 1 ? 'here' : ''}" title="Cash box">🔐</span></div><em>${p.done ? `${['🥇', '🥈', '🥉'][p.rank - 1] || '✔'} ` : ''}${p.score} pts</em></div>`; }).join('')}</div>`;
+}
+function tickTimers(root) {
+  $$('[data-ends]', root).forEach(el => { const s = Math.max(0, Math.round((+el.dataset.ends - Date.now()) / 1000)); el.textContent = fmtT(s); el.classList.toggle('low', s <= 5); });
+  $$('[data-qr]', root).forEach(el => { if (!el.innerHTML) el.innerHTML = qrSvg(el.dataset.qr); });
+}
+
+// ---------- the projector window ----------
+export function livePresent(id, token) {
+  document.body.classList.add('present');
+  view(`<div class="lv-present" id="pv"><p class="note">Connecting…</p></div>`);
+  let ver = -1, st = null;
+  const draw = () => { if (st) { $('#pv').innerHTML = publicView(st); tickTimers($('#pv')); } };
+  const poll = async () => {
+    try {
+      const s = ((await rpc('ec_live_mine', { p_token: token() })) || []).find(x => x.id === id);
+      if (!s) { $('#pv').innerHTML = '<div class="lv-join"><h2>The live lesson has ended.</h2></div>'; return; }
+      if (s.version !== ver) { ver = s.version; st = s.state; draw(); }
+    } catch { }
+  };
+  poll(); setInterval(poll, 1000); setInterval(() => tickTimers($('#pv')), 500);
+}
+
+// ---------- the console ----------
+export function liveConsole({ cls, token, onBack }) {
+  let S = null, st = null, events = [], after = 0, members = [], loop = null, pubTimer = null, lastPub = '';
+  const notes = {};              // cold-call notes, this device only
+  const T = token;
+  const whoOf = n => Object.fromEntries(Array.from({ length: n }, (_, t) => [t, Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u).split(' ')[0])]));
+  const here = () => members.filter(m => Date.now() - Date.parse(m.last_seen) < PRESENT_S * 1000);
+  const nameOf = uid => (members.find(m => m.user_id === uid) || {}).name || 'A student';
+
+  async function resumeOrStart() {
+    const open = ((await rpc('ec_live_mine', { p_token: T() })) || []).find(x => x.class_code === cls.code);
+    if (open) { S = { id: open.id, code: open.code }; st = open.state; }
+    else {
+      st = { v: 1, title: `${cls.name || cls.code} live lesson`, code: '', act: null, teams: {}, log: [] };
+      const r = await rpc('ec_live_start', { p_token: T(), p_code: cls.code, p_title: st.title, p_state: st });
+      S = { id: r.id, code: r.code }; st.code = r.code;
+    }
+    await pull(true); publish(true);
+  }
+  async function pull(all) {
+    const f = await rpc('ec_live_feed', { p_token: T(), p_id: S.id, p_after: all ? 0 : after });
+    members = f.members || [];
+    if (all) events = [];
+    for (const e of f.events || []) { events.push(e); after = Math.max(after, e.id); }
+    fold();
+  }
+  // Recompute the current activity's results from its events (everything after the event id it started at)
+  function fold() {
+    st.here = here().length;
+    const a = st.act; if (!a) return;
+    const ev = events.filter(e => e.id > (a.from || 0) && (!a.cutoff || e.id <= a.cutoff));
+    if (a.kind === 'quiz') {
+      const r = LV.foldQuiz(a.qids[a.i], a.secs, ev);
+      a.res = { n: r.n, right: r.right, counts: a.phase === 'reveal' ? r.counts : undefined, trapText: a.phase === 'reveal' ? r.trapText : undefined };
+      if (a.phase === 'open' && ((a.endsAt && Date.now() > a.endsAt) || (r.n && r.n >= here().length))) setPhase('reveal');
+    } else if (a.kind === 'poll') { const r = LV.foldPoll(a.id, a.options.length, ev); a.res = { n: r.n, counts: r.counts }; }
+    else if (a.kind === 'write') { a.res = { n: LV.foldWrite(a.id, ev).n }; }
+    else if (a.kind === 'chain') { const r = LV.foldChain(LV.chainById(a.chainId), ev); a.res = { n: r.n, full: r.full, avg: r.avg, hardest: r.hardest }; }
+    else if (a.kind === 'peer') {
+      const r = LV.foldPeer(LV.peerQuestion(a.qid), ev); a.res = { answers: Object.keys(r.ans).length, marked: Object.keys(r.marks).length };
+      if (a.phase === 'back') a.back = Object.fromEntries(Object.entries(r.marks).map(([au, m]) => [au, { marks: m.marks, ticks: m.ticks, comment: m.comment }]));
+    } else if (a.kind === 'breakout') {
+      const prog = LV.foldBreakout(a, ev, uid => st.teams[uid]);
+      a.prog = Object.fromEntries(Object.entries(prog).map(([t, p]) => [t, { stage: p.stage, digits: p.digits, score: p.score, hints: p.hints, done: !!p.done, rank: p.rank || null, wrong: p.wrong }]));
+      const allOut = Object.values(prog).every(p => p.done);
+      if (a.phase === 'run' && ((a.endsAt && Date.now() > a.endsAt) || allOut)) { a.phase = 'end'; a.endsAt = null; a.cutoff = after; }
+    }
+  }
+  function publish(now) {
+    clearTimeout(pubTimer);
+    const go = async () => {
+      st.pubAt = Date.now();
+      const body = JSON.stringify({ ...st, pubAt: 0 });
+      if (body === lastPub) return; lastPub = body;
+      try { await rpc('ec_live_set', { p_token: T(), p_id: S.id, p_state: st }); } catch (e) { toast(errText(e)); }
+    };
+    if (now) go(); else pubTimer = setTimeout(go, 250);
+  }
+  const tick = async () => { try { await pull(false); } catch { return; } publish(); refresh(); };
+  // Each tick: people, preview, results and (during an activity) its controls; the launcher and its form are left alone
+  function refresh() {
+    if (!$('#lvprev')) return;
+    const live = here();
+    $('#ppl').innerHTML = people(live); $('#nhere').textContent = live.length;
+    $('#lvprev').innerHTML = publicView(st); tickTimers($('#lvprev'));
+    if (st.act) { const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName); if (!typing) { $('#ctl').innerHTML = controls(st.act); bind(); } }
+    results();
+  }
+  const people = live => members.map(m => `<span class="chip ${live.includes(m) ? 'mint' : ''}" title="${live.includes(m) ? 'here' : 'not seen for a while'}">${esc(m.name)}</span>`).join('') || '<span class="note">Nobody yet. Students tap Join live lesson on their home page, or enter the code.</span>';
+
+  // ---------- starting and steering activities ----------
+  const newAct = (kind, extra) => { st.act = { kind, id: kind + '-' + Date.now().toString(36), from: after, seed: Math.floor(Math.random() * 1e9), ...extra }; fold(); publish(true); draw(); };
+  function setPhase(p) {
+    const a = st.act;
+    if (a.kind === 'quiz') {
+      a.phase = p;
+      if (p === 'open') { a.endsAt = Date.now() + a.secs * 1000; a.cutoff = null; a.from = after; }
+      if (p === 'reveal') { a.endsAt = null; a.cutoff = after; (a.windows || (a.windows = []))[a.i] = [a.from, after]; }
+      if (p === 'board') a.board = LV.quizTotals(quizResults(a)).slice(0, 5).map(x => ({ name: nameOf(x.uid), pts: x.pts }));
+    }
+    fold(); publish(true); draw();
+  }
+  // Every revealed question's results, rebuilt from its window of events (so a reloaded console keeps the leaderboard)
+  const quizResults = a => (a.windows || []).map((w, j) => w && LV.foldQuiz(a.qids[j], a.secs, events.filter(e => e.id > w[0] && e.id <= w[1]))).filter(Boolean);
+  function endAct() {
+    const a = st.act; if (!a) return;
+    st.log = [...(st.log || []).slice(-19), { kind: a.kind, at: Date.now(), n: (a.res && (a.res.n ?? a.res.answers)) || 0 }];
+    st.act = null; st.teams = {}; publish(true); draw();
+  }
+
+  // ---------- drawing the console ----------
+  function draw() {
+    if (!S) return;
+    const a = st.act, live = here();
+    view(`<div class="narrow" style="max-width:1150px"><nav class="crumbs"><a href="#" id="back">← Class dashboard</a></nav>
+      <div class="hero"><p class="eyebrow">Live lesson · ${esc(cls.name || cls.code)}</p><h1>Code <span class="lv-codeinline">${esc(S.code)}</span></h1>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button id="proj">📽️ Open projector view</button><button class="alt" id="endl">End lesson</button></div></div>
+      <div class="lv-cols"><div>
+        <div class="tcard"><h3>Here now (<span id="nhere">${live.length}</span>)</h3><div class="lv-people" id="ppl">${people(live)}</div></div>
+        <div class="tcard" id="ctl">${a ? controls(a) : launcher()}</div>
+        <div class="tcard" id="res"></div>
+      </div><div><div class="tcard"><p class="eyebrow">What the class sees</p><div class="lv-preview" id="lvprev">${publicView(st)}</div></div></div></div></div>`);
+    tickTimers($('#lvprev'));
+    $('#back').onclick = e => { e.preventDefault(); stop(); onBack(); };
+    $('#proj').onclick = () => { const u = new URL(location.href); u.hash = ''; u.searchParams.set('present', S.id); window.open(u.href, 'ecl-projector'); };
+    confirm2($('#endl'), 'Tap again to end for everyone', async () => { try { await rpc('ec_live_end', { p_token: T(), p_id: S.id }); } catch { } stop(); onBack(); });
+    bind(); results();
+  }
+  function launcher() {
+    return `<h3>Start an activity</h3><div class="lv-kinds">${Object.entries(LV.KINDS).map(([k, x]) => `<button class="lv-kind" data-k="${k}"><b>${x.icon} ${esc(x.name)}</b><span>${esc(x.note)}</span></button>`).join('')}</div>
+      <p class="note">Market Town (the trading game) runs in its own page: <a href="../index.html" target="_blank" rel="noopener">open Market Town</a>.</p><div id="cfg"></div>`;
+  }
+  const units = (key) => UNITS.filter(u => CONTENT[u.id] && (CONTENT[u.id][key] || []).length);
+  function config(k) {
+    const box = $('#cfg'), unitSel = key => `<label>Unit<br><select id="cu">${units(key).map(u => `<option value="${u.id}" ${u.id === '2.6' ? 'selected' : ''}>${u.id} ${esc(u.title || '')}</option>`).join('')}</select></label>`;
+    const form = {
+      quiz: `${unitSel('MCQ')}<label>Questions<br><select id="cn"><option>5</option><option selected>8</option><option>10</option></select></label><label>Seconds each<br><select id="cs"><option>15</option><option selected>20</option><option>30</option></select></label>`,
+      poll: `<label>Question<br><select id="pp">${LV.POLL_PRESETS.map((p, i) => `<option value="${i}">${esc(p.q)}</option>`).join('')}<option value="c">My own question…</option></select></label>
+        <div id="pcust" hidden><label>Question<br><input id="pq" maxlength="140"></label><label>Options (one per line)<br><textarea id="po" rows="3"></textarea></label></div>`,
+      write: `<label>Prompt<br><input id="wp" maxlength="160" value="Explain why demand for petrol is price inelastic."></label>`,
+      ask: `<label>Question to ask (optional, shown on the projector)<br><input id="ap" maxlength="160" placeholder="e.g. Why is demand for one brand of bubble tea elastic?"></label>`,
+      chain: `<label>Chain<br><select id="cc">${LV.CHAINS.map(c => `<option value="${esc(c.id)}">${esc(c.unit)} · ${esc(c.title.slice(0, 70))}</option>`).join('')}</select></label>`,
+      peer: `<label>Paper 2 question<br><select id="pq2">${units('P2').flatMap(u => CONTENT[u.id].P2.map(q => `<option value="${q.id}" ${q.id === 'p26-analyse' ? 'selected' : ''}>${u.id} · ${q.marks} marks · ${esc(q.q.slice(0, 60))}</option>`)).join('')}</select></label>`,
+      breakout: `<label>Teams<br><select id="bt">${[2, 3, 4, 5, 6].map(n => `<option ${n === Math.min(6, Math.max(2, Math.ceil(here().length / 4))) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Minutes<br><select id="bm"><option>15</option><option selected>20</option><option>25</option></select></label><p class="note">Teams mix English levels. Each student uses their own device; any team member can answer for the team.</p>`
+    }[k];
+    box.innerHTML = `<div class="lv-form"><h3>${LV.KINDS[k].icon} ${esc(LV.KINDS[k].name)}</h3>${form}<button id="go">Start</button></div>`;
+    if (k === 'poll') $('#pp').onchange = e => { $('#pcust').hidden = e.target.value !== 'c'; };
+    $('#go').onclick = () => {
+      if (k === 'quiz') { const seed = Date.now(); newAct('quiz', { unit: $('#cu').value, qids: LV.quizPick($('#cu').value, +$('#cn').value, seed), secs: +$('#cs').value, i: 0, phase: 'ready', windows: [] }); }
+      if (k === 'poll') { const v = $('#pp').value, p = v === 'c' ? { q: $('#pq').value.trim(), options: $('#po').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 6) } : LV.POLL_PRESETS[+v];
+        if (!p.q || p.options.length < 2) return toast('Write a question and at least two options.'); newAct('poll', { q: p.q, options: p.options, show: false }); }
+      if (k === 'write') { const p = $('#wp').value.trim(); if (!p) return toast('Write a prompt.'); newAct('write', { prompt: p, spot: null }); }
+      if (k === 'ask') newAct('ask', { prompt: $('#ap').value.trim(), pick: null, pickName: null, history: [], back: [] });
+      if (k === 'chain') newAct('chain', { chainId: $('#cc').value, reveal: false });
+      if (k === 'peer') newAct('peer', { qid: $('#pq2').value, phase: 'write' });
+      if (k === 'breakout') {
+        const n = +$('#bt').value; if (here().length < n) return toast(`${n} teams need at least ${n} students here.`);
+        const seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), n, seed);
+        newAct('breakout', { seed, teams: n, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
+      }
+    };
+  }
+  function controls(a) {
+    const end = '<button class="alt" data-c="end">End activity</button>';
+    if (a.kind === 'quiz') {
+      const last = a.i >= a.qids.length - 1;
+      const b = { ready: '<button data-c="open">Open question</button>', open: '<button data-c="reveal">Reveal answer now</button>',
+        reveal: '<button data-c="board">Show leaderboard</button>' + (last ? '' : '<button class="alt" data-c="next">Next question</button>'),
+        board: last ? '' : '<button data-c="next">Next question</button>' }[a.phase];
+      return `<h3>⚡ Live quiz · ${a.unit} · question ${a.i + 1} of ${a.qids.length}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${b}${end}</div>`;
+    }
+    if (a.kind === 'poll') return `<h3>📊 Poll</h3><div class="row" style="gap:8px">${a.show ? '<button data-c="hide">Hide results</button>' : '<button data-c="show">Show results</button>'}${end}</div>`;
+    if (a.kind === 'write') return `<h3>✍️ Everyone writes</h3><div class="row" style="gap:8px">${a.spot ? '<button data-c="unspot">Clear spotlight</button>' : ''}${end}</div><p class="note">Tap an answer below to spotlight it on the projector (without the name).</p>`;
+    if (a.kind === 'ask') return `<h3>🎯 Cold call</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button data-c="pick">Pick a student</button>
+      <button class="alt" data-c="w3">Think 3 s</button><button class="alt" data-c="w5">Think 5 s</button><button class="alt" data-c="w10">Think 10 s</button>${end}</div>
+      ${a.pick ? `<p>Picked: <b>${esc(a.pickName)}</b></p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="alt" data-c="well">✔ Good answer</button><button class="alt" data-c="back">↩ Come back to them</button><button class="alt" data-c="help">Needs support</button></div>` : ''}
+      <p class="note">Fair picking: everyone here is picked once before anyone twice. “Come back to them” picks them again after the next student (no opting out).</p>`;
+    if (a.kind === 'chain') return `<h3>🔗 Chain building</h3><div class="row" style="gap:8px">${a.reveal ? '' : '<button data-c="revealc">Reveal the chain</button>'}${end}</div>`;
+    if (a.kind === 'peer') return `<h3>🤝 Peer marking</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'write' ? '<button data-c="swap">Swap answers for marking</button>' : a.phase === 'mark' ? '<button data-c="return">Return the marks</button>' : ''}${end}</div>
+      <p class="note">Nobody marks their own answer. Names are hidden from the marker.</p>`;
+    if (a.kind === 'breakout') return `<h3>🔐 Breakout · ${a.teams} teams</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? '<button data-c="bgo">Start the race</button><button class="alt" data-c="bshuffle">New teams</button>' : ''}
+      ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show results</button>' : ''}${end}</div>`;
+    return end;
+  }
+  function results() {
+    const box = $('#res'), a = st.act; if (!box) return;
+    if (!a) { box.innerHTML = (st.log || []).length ? `<h3>Earlier in this lesson</h3><ul>${st.log.slice().reverse().map(l => `<li>${LV.KINDS[l.kind].icon} ${esc(LV.KINDS[l.kind].name)}: ${l.n} responses</li>`).join('')}</ul>` : ''; return; }
+    const ev = events.filter(e => e.id > (a.from || 0) && (!a.cutoff || e.id <= a.cutoff));
+    if (a.kind === 'quiz') { const r = LV.foldQuiz(a.qids[a.i], a.secs, ev); const missing = here().filter(m => !(r && r.by[m.user_id]));
+      box.innerHTML = `<h3>Answers</h3><p>${r ? r.n : 0} of ${here().length} answered · ${r ? pctx(r.right, r.n) : 0}% right</p>${missing.length && a.phase === 'open' ? `<p class="note">Still to answer: ${missing.map(m => esc(m.name)).join(', ')}</p>` : ''}`; }
+    else if (a.kind === 'write') { const r = LV.foldWrite(a.id, ev);
+      box.innerHTML = `<h3>Answers (${r.n})</h3><div class="lv-wall">${Object.entries(r.by).map(([u, x]) => `<button class="lv-card" data-spot="${esc(x.text)}"><span>${esc(x.text)}</span><em>${esc(nameOf(u))}</em></button>`).join('')}</div>`;
+      $$('[data-spot]', box).forEach(b => (b.onclick = () => { st.act.spot = b.dataset.spot; publish(true); draw(); })); }
+    else if (a.kind === 'ask') box.innerHTML = Object.keys(notes).length ? `<h3>Notes (this device only)</h3><ul>${Object.entries(notes).map(([u, n]) => `<li>${esc(nameOf(u))}: ${esc(n)}</li>`).join('')}</ul>` : '';
+    else if (a.kind === 'peer') { const q = LV.peerQuestion(a.qid), r = LV.foldPeer(q, ev);
+      box.innerHTML = `<h3>Answers and marks</h3><div class="scroll"><table class="grid"><tr><th>Student</th><th class="num">Peer mark</th><th class="num">Keyword check</th><th>Answer</th></tr>
+        ${Object.entries(r.ans).map(([u, x]) => { const m = r.marks[u]; const off = m && Math.abs(m.marks - x.auto) >= 2;
+          return `<tr><td>${esc(nameOf(u))}</td><td class="num">${m ? `${m.marks}/${q.marks}` : '–'}</td><td class="num">${x.auto}/${q.marks}${off ? ' <span class="chip gold">check</span>' : ''}</td><td>${esc(x.text.slice(0, 160))}</td></tr>`; }).join('')}</table></div>`; }
+    else if (a.kind === 'breakout') {
+      box.innerHTML = `<h3>Teams</h3><div class="scroll"><table class="grid"><tr><th>Team</th><th>Members</th><th>Stall</th><th class="num">Wrong tries</th><th class="num">Hints</th><th class="num">Points</th></tr>
+        ${Array.from({ length: a.teams }, (_, t) => { const p = (a.prog || {})[t] || {}; const mem = Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u));
+          return `<tr><td>${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}</td><td>${mem.map(esc).join(', ')}</td><td>${p.done ? `escaped (${p.rank})` : p.stage >= LV.STATIONS.length ? 'cash box' : esc((LV.STATIONS[p.stage || 0] || {}).stall || '')}</td>
+            <td class="num">${Object.values(p.wrong || {}).reduce((x, y) => x + y, 0)}</td><td class="num">${(p.hints || []).length}</td><td class="num">${p.score || 0}</td></tr>`; }).join('')}</table></div>`;
+    } else box.innerHTML = '';
+  }
+  function bind() {
+    $$('.lv-kind').forEach(b => (b.onclick = () => { $$('.lv-kind').forEach(x => x.classList.toggle('sel', x === b)); config(b.dataset.k); }));
+    $$('[data-c]').forEach(b => (b.onclick = () => {
+      const c = b.dataset.c, a = st.act;
+      if (c === 'end') return endAct();
+      if (c === 'open' || c === 'reveal' || c === 'board') return setPhase(c);
+      if (c === 'next') { a.i++; a.res = null; a.phase = 'ready'; a.from = after; a.cutoff = null; return setPhase('ready'); }
+      if (c === 'show' || c === 'hide') { a.show = c === 'show'; publish(true); return draw(); }
+      if (c === 'unspot') { a.spot = null; publish(true); return draw(); }
+      if (c === 'pick') { const u = LV.nextPick(here().map(m => m.user_id), a.history, a.back); if (!u) return toast('Nobody is here yet.');
+        a.back = a.back.filter(x => x !== u); a.history = a.history.length >= here().length ? [u] : [...a.history, u]; a.pick = u; a.pickName = nameOf(u); publish(true); return draw(); }
+      if (/^w\d+$/.test(c)) { a.thinkEnds = Date.now() + +c.slice(1) * 1000; publish(true); return draw(); }
+      if (c === 'well' || c === 'help') { notes[a.pick] = c === 'well' ? 'good answer' : 'needs support'; return draw(); }
+      if (c === 'back') { if (!a.back.includes(a.pick)) a.back.push(a.pick); toast(`${a.pickName} will be asked again after the next student.`); return draw(); }
+      if (c === 'revealc') { a.reveal = true; fold(); publish(true); return draw(); }
+      if (c === 'swap') { const q = LV.peerQuestion(a.qid), r = LV.foldPeer(q, events.filter(e => e.id > a.from)); const authors = Object.keys(r.ans);
+        if (authors.length < 2) return toast('At least two answers are needed to swap.');
+        const map = LV.assignPeers(authors, a.seed); a.assign = Object.fromEntries(Object.entries(map).map(([m, au]) => [m, { author: au, text: r.ans[au].text }])); a.phase = 'mark'; publish(true); return draw(); }
+      if (c === 'return') { a.phase = 'back'; fold(); publish(true); return draw(); }
+      if (c === 'bshuffle') { a.seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), a.teams, a.seed); a.who = whoOf(a.teams); publish(true); return draw(); }
+      if (c === 'bgo') { a.phase = 'run'; a.from = after; a.endsAt = Date.now() + a.minutes * 60000; fold(); publish(true); return draw(); }
+      if (c === 'bplus') { a.endsAt += 120000; publish(true); return draw(); }
+      if (c === 'bstop') { a.phase = 'end'; a.endsAt = null; a.cutoff = after; fold(); publish(true); return draw(); }
+    }));
+  }
+  function confirm2(btn, label, fn) { let armed = false; btn.onclick = () => { if (armed) return fn(); armed = true; const t = btn.textContent; btn.textContent = label; setTimeout(() => { armed = false; btn.textContent = t; }, 3000); }; }
+  function stop() { clearInterval(loop); loop = null; }
+
+  view('<div class="narrow"><p class="note">Starting the live lesson…</p></div>');
+  resumeOrStart().then(() => { draw(); loop = setInterval(tick, T_TICK); setInterval(() => tickTimers($('#lvprev') || document.body), 500); })
+    .catch(e => view(`<div class="narrow"><p>${esc(errText(e))}</p><button id="b2">Back</button></div>`) && ($('#b2').onclick = onBack));
+  return { stop };
+}

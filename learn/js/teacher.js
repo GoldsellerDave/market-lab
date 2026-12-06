@@ -1,18 +1,19 @@
 // Teacher dashboard, laid out like Checkpoint Quest's: class pills, four stat cards, tabs for Students, Units,
 // Skills heat map, Hardest questions, Leaderboard and Manage class, and a tracker page for each student.
-import { rpc, token, DEMO, errText } from './api.js?v=40f10be7';
-import { $, $$, esc, view, toast, pct, ago, pref, busy } from './ui.js?v=40f10be7';
-import { UNITS, ACTIVITIES } from './units.js?v=40f10be7';
-import * as E from './engine.js?v=40f10be7';
-import { CONTENT, TRAPS, ITEMS as ITEM, unitTraps } from './content.js?v=40f10be7';
-import { mission, checkBest, CHECK_PASS } from './mission.js?v=40f10be7';
-import { icon, tile } from './icons.js?v=40f10be7';
-import { bandOf, BANDS, BAND_NAMES } from './bands.js?v=40f10be7';
-import { BASELINE_N } from './u1.js?v=40f10be7';
-import * as EM from './eengine.js?v=40f10be7';
-import { EREADY } from './ebank.js?v=40f10be7';
-import { SCENARIOS } from './u1s.js?v=40f10be7';
-import { researchPage } from './tresearch.js?v=40f10be7';
+import { rpc, token, DEMO, errText } from './api.js?v=3e5bb133';
+import { $, $$, esc, view, toast, pct, ago, pref, busy } from './ui.js?v=3e5bb133';
+import { UNITS, ACTIVITIES } from './units.js?v=3e5bb133';
+import * as E from './engine.js?v=3e5bb133';
+import { CONTENT, TRAPS, ITEMS as ITEM, unitTraps } from './content.js?v=3e5bb133';
+import { mission, checkBest, CHECK_PASS } from './mission.js?v=3e5bb133';
+import { icon, tile } from './icons.js?v=3e5bb133';
+import { bandOf, BANDS, BAND_NAMES } from './bands.js?v=3e5bb133';
+import { BASELINE_N } from './u1.js?v=3e5bb133';
+import * as EM from './eengine.js?v=3e5bb133';
+import { EREADY } from './ebank.js?v=3e5bb133';
+import { SCENARIOS } from './u1s.js?v=3e5bb133';
+import { researchPage } from './tresearch.js?v=3e5bb133';
+import { liveConsole, livePresent } from './tlive.js?v=3e5bb133';
 
 let isAdmin = false;
 let me = null, classes = [], cls = null, tab = pref.get('t-tab2', 'students'), live = null, focus = null, lbMode = 'week';
@@ -116,7 +117,8 @@ function render(quiet = false) {
   const xpWeek = cls.students.reduce((t, s) => t + E.xpTotals(mine(s.id)).week, 0);
   const scoped = ['students', 'traps', 'items'].includes(tab) && !focus;
   const app = view(`<div class="dash-head"><div><p class="eyebrow">Teacher dashboard</p><h1 style="margin:0">Class ${esc(cls.code.toUpperCase())}</h1>
-      <p class="note">${esc(cls.name || '')}${cls.name ? ' · ' : ''}Open units: ${(cls.open_units || []).join(', ') || 'none'}</p></div>
+      <p class="note">${esc(cls.name || '')}${cls.name ? ' · ' : ''}Open units: ${(cls.open_units || []).join(', ') || 'none'}</p>
+      <button id="golive" class="noprint" style="margin-top:6px">🔴 Live lesson</button></div>
       <div class="tabs noprint">${classes.map(c => `<button data-class="${esc(c.code)}" aria-selected="${c.code === cls.code}">${esc(c.code.toUpperCase())}</button>`).join('')}<button id="addc">+ Add class</button></div></div>
     <div class="stats" style="margin:16px 0"><div class="stat"><b>${started}/${n}</b><span>have started</span></div>
       <div class="stat"><b>${lv.join(' · ')}</b><span>Core · Stretch · Challenge in ${UNIT}</span></div>
@@ -130,6 +132,7 @@ function render(quiet = false) {
   $$('[data-unit]').forEach(b => (b.onclick = () => { UNIT = b.dataset.unit; pref.set('t-unit', UNIT); render(); }));
   $$('[data-class]').forEach(b => (b.onclick = async () => { try { await load(b.dataset.class); focus = null; render(); } catch (er) { fail(er); } }));
   $('#addc').onclick = addClassPage;
+  $('#golive').onclick = () => { stopLive(); liveConsole({ cls, token: T, onBack: () => { header(); startLive(); render(); } }); };
   $('#refresh').onclick = e => busy(e.target, async () => { try { await load(cls.code); render(); toast('Updated'); } catch (er) { fail(er); } });
   $('#live').onclick = () => { pref.set('t-live', !live); startLive(); render(); };
   const body = $('#body', app);
@@ -360,6 +363,9 @@ function addClassPage() {
 
 async function boot() {
   const t = token.get();
+  // The projector window: teacher.html?present=<session id> shows only what the class sees
+  const present = new URLSearchParams(location.search).get('present');
+  if (present && t) { document.body.classList.add('present'); return livePresent(present, T); }
   if (t) {
     try { me = await rpc('ec_me', { p_token: t }); }
     catch (e) { me = null; if (e.message !== 'offline') token.set(null); header(); return login(e.message === 'offline' ? errText(e) : ''); }

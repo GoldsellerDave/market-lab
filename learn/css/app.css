@@ -409,3 +409,47 @@ body.bu-open{overflow:hidden}
 .vmean:disabled,.vword:disabled{cursor:default}.vmean.good:disabled,.vmean.bad:disabled{opacity:1}
 .conf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.conf button.sel{outline:3px solid var(--teal);outline-offset:1px}
 .vteach{border-left:4px solid var(--teal);padding:4px 0 4px 14px;margin:8px 0 12px}.vteach p{margin:.35em 0}.vword-big{font:800 1.5rem var(--font-display);color:var(--title)}
+/* ---------- Live lessons (tlive.js, slive.js) ---------- */
+.lv-cols{display:grid;gap:16px}@media (min-width:900px){.lv-cols{grid-template-columns:1fr 1fr;align-items:start}}
+.lv-codeinline{font-family:var(--font-display);letter-spacing:.12em;color:var(--teal)}
+.lv-people{display:flex;flex-wrap:wrap;gap:6px}
+.lv-kinds{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.lv-kind{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:400;min-height:72px}
+.lv-kind b{color:var(--title)}.lv-kind span{font-size:.85rem;color:var(--muted)}.lv-kind.sel{border-color:var(--teal)}
+.lv-form{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.lv-form label{font-weight:600}.lv-form select,.lv-form input,.lv-form textarea{width:100%}
+.lv-preview{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);font-size:.92rem;overflow:hidden}
+.lv-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.lv-small{color:var(--muted);font-size:.9rem}
+.lv-timer{font:700 1.4rem var(--font-display);color:var(--title);margin-left:auto}.lv-timer.low{color:var(--bad)}.lv-timer.big{font-size:3rem;margin:6px 0}
+.lv-join{text-align:center}.lv-code{font:800 3.2rem var(--font-display);letter-spacing:.18em;color:var(--teal);margin:6px 0}
+.lv-qr svg{width:180px;height:180px;background:#fff;padding:6px;border-radius:8px}
+.lv-q{font-size:1.25rem;margin:.3em 0 .6em;color:var(--title)}
+.lv-opts{display:grid;gap:8px}@media (min-width:700px){.lv-opts{grid-template-columns:1fr 1fr}}
+.lv-opt{position:relative;display:flex;gap:10px;align-items:center;text-align:left;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-weight:400;overflow:hidden;min-height:52px}
+.lv-opt b{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:8px;color:#fff;font-weight:800;flex:none;z-index:1}
+.lv-opt span{z-index:1;flex:1}.lv-opt em{z-index:1;font-style:normal;font-weight:800}
+.lv-opt i{position:absolute;inset:0 auto 0 0;background:var(--teal);opacity:.14;transition:width .4s}
+.lv-opt.l0 b{background:#c0392b}.lv-opt.l1 b{background:#1f6fb2}.lv-opt.l2 b{background:#b7791f}.lv-opt.l3 b{background:#2a8a5c}.lv-opt.l4 b{background:#7b4bb7}.lv-opt.l5 b{background:#5a6270}
+.lv-opt.right{border-color:var(--ok);background:var(--ok-soft)}.lv-opt.wrong{border-color:var(--bad);background:var(--bad-soft)}.lv-opt.dim{opacity:.55}.lv-opt.sel{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}
+.lv-opts.big .lv-opt{min-height:64px;font-size:1.05rem}
+.lv-board{list-style:none;padding:0;display:grid;gap:6px}.lv-board li{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}.lv-board span{flex:1}.lv-board em{font-style:normal;font-weight:800}
+.lv-spot{font-size:1.2rem;border-left:4px solid var(--teal);margin:10px 0;padding:8px 14px;background:var(--panel);border-radius:0 10px 10px 0}
+.lv-pick{font:800 2rem var(--font-display);color:var(--title);text-align:center;margin:16px 0;padding:16px;border-radius:14px;background:var(--ok-soft);border:2px solid var(--ok)}
+.lv-think{text-align:center;font-weight:700;color:var(--title)}
+.lv-chain,.lv-order{padding-left:1.4em;display:grid;gap:6px}.lv-order li{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.lv-order li.ok{border-color:var(--ok);background:var(--ok-soft)}.lv-arrows{display:flex;gap:4px;flex:none}.lv-arrows button{min-width:40px;min-height:40px;padding:4px}
+.lv-step{font-weight:700;color:var(--teal)}
+.lv-wall{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.lv-card{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-weight:400}.lv-card em{font-size:.8rem;color:var(--muted);font-style:normal}
+.lv-ticks{display:grid;gap:6px}.lv-tick{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-weight:400}.lv-tick input{width:auto;margin-top:4px}
+.lv-race{display:grid;gap:8px}.lv-lane{display:grid;grid-template-columns:minmax(90px,140px) 1fr auto;gap:10px;align-items:center}.lv-team{font-weight:700}.lv-lane em{font-style:normal;font-weight:800}
+.lv-track{display:flex;gap:6px;flex-wrap:wrap}.lv-track span{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:10px;border:2px dashed var(--line);font-size:1.2rem;opacity:.5}
+.lv-track span.done{opacity:1;border-style:solid;border-color:var(--ok);background:var(--ok-soft)}.lv-track span.here{opacity:1;border-style:solid;border-color:var(--teal)}
+.lv-track.small span{width:30px;height:30px;font-size:1rem}
+.lv-teambar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);margin-bottom:10px}.lv-teambar span{flex:1;color:var(--muted);font-size:.9rem}.lv-teambar em{font-style:normal;font-weight:800}
+.lv-digits{letter-spacing:.2em;font-size:1.1rem}
+.lv-stubar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.lv-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;margin:0 0 14px;border-radius:12px;background:var(--bad-soft);border:2px solid var(--bad);color:var(--ink);text-decoration:none}.lv-banner span{flex:1}.lv-banner em{font-style:normal;font-weight:800;color:var(--bad)}
+/* the projector window */
+body.present header,body.present nav.tabbar{display:none}
+.lv-present{max-width:1200px;margin:0 auto;padding:24px;font-size:1.25rem}.lv-present .lv-q{font-size:2rem}.lv-present .lv-opt{font-size:1.3rem;min-height:72px}
+.lv-present .lv-code{font-size:6rem}.lv-present .lv-qr svg{width:260px;height:260px}.lv-present .lv-timer{font-size:2.4rem}.lv-present .lv-track span{width:52px;height:52px;font-size:1.6rem}
