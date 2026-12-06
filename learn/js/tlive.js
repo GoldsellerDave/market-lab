@@ -2,11 +2,11 @@
 // The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
 // publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
 // A reload rebuilds everything from the session's events (resume).
-import { rpc, errText, DEMO } from './api.js?v=5e1383aa';
-import { $, $$, esc, view, toast, busy } from './ui.js?v=5e1383aa';
-import * as LV from './live.js?v=5e1383aa';
-import { UNITS } from './units.js?v=5e1383aa';
-import { CONTENT } from './content.js?v=5e1383aa';
+import { rpc, errText, DEMO } from './api.js?v=9b65a8ea';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=9b65a8ea';
+import * as LV from './live.js?v=9b65a8ea';
+import { UNITS } from './units.js?v=9b65a8ea';
+import { CONTENT } from './content.js?v=9b65a8ea';
 
 const T_TICK = 1500;
 const PRESENT_S = 40;   // seen in the last 40 s = here
@@ -32,7 +32,7 @@ export function publicView(st, now = Date.now()) {
   if (!a) return `<div class="lv-join"><p class="eyebrow">Join the live lesson</p><div class="lv-code">${esc(st.code)}</div>
     <p>Open <b>EcoLogic Learn</b>, sign in, and tap <b>Join live lesson</b> (or enter the code).</p><div class="lv-qr" data-qr="${esc(joinUrl(st.code))}"></div>
     <p class="note">${st.here || 0} joined</p></div>`;
-  const timer = a.endsAt ? `<div class="lv-timer ${leftOf(a) <= 5 ? 'low' : ''}" data-ends="${a.endsAt}">${fmtT(leftOf(a))}</div>` : '';
+  const timer = a.endsAt ? `<div class="lv-timer" data-ends="${a.endsAt}"></div>` : '';
   const head = `<div class="lv-top"><span class="chip">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</span><span class="lv-small">Code ${esc(st.code)}</span>${timer}</div>`;
   if (a.kind === 'quiz') {
     const it = LV.quizItem(a.qids[a.i]), order = LV.quizOrder(it.id, a.seed), r = a.res || {};
@@ -52,7 +52,7 @@ export function publicView(st, now = Date.now()) {
   if (a.kind === 'write') return head + `<h2 class="lv-q">${esc(a.prompt)}</h2><p class="lv-small">${(a.res || {}).n || 0} answers in</p>
     ${a.spot ? `<blockquote class="lv-spot">“${esc(a.spot)}”</blockquote>` : '<p class="note">Everyone writes an answer on their device.</p>'}`;
   if (a.kind === 'ask') return head + `${a.prompt ? `<h2 class="lv-q">${esc(a.prompt)}</h2>` : ''}
-    ${a.thinkEnds && a.thinkEnds > now ? `<div class="lv-think">Everyone think…<div class="lv-timer big" data-ends="${a.thinkEnds}">${fmtT(Math.round((a.thinkEnds - now) / 1000))}</div></div>` : ''}
+    ${a.thinkEnds && a.thinkEnds > now ? `<div class="lv-think">Everyone think…<div class="lv-timer big" data-ends="${a.thinkEnds}"></div></div>` : ''}
     ${a.pickName ? `<div class="lv-pick">🎯 ${esc(a.pickName)}</div>` : '<p class="note">Anyone could be picked. Think of your answer.</p>'}`;
   if (a.kind === 'chain') {
     const ch = LV.chainById(a.chainId), r = a.res || {};
@@ -83,6 +83,8 @@ function breakoutBoard(a) {
         <span class="${p.done ? 'done' : at === n - 1 ? 'here' : ''}" title="Cash box">🔐</span></div><em>${p.done ? `${['🥇', '🥈', '🥉'][p.rank - 1] || '✔'} ` : ''}${p.score} pts</em></div>`; }).join('')}</div>
     ${a.solo && lanes.length > MAXL ? `<p class="lv-small">…and ${lanes.length - MAXL} more racing</p>` : ''}`;
 }
+// Replace an element's content only when it really changed, so screens do not flicker or jump every second
+function put(el, html) { if (!el || el._h === html) return false; el.innerHTML = html; el._h = html; return true; }
 function tickTimers(root) {
   $$('[data-ends]', root).forEach(el => { const s = Math.max(0, Math.round((+el.dataset.ends - Date.now()) / 1000)); el.textContent = fmtT(s); el.classList.toggle('low', s <= 5); });
   $$('[data-qr]', root).forEach(el => { if (!el.innerHTML) el.innerHTML = qrSvg(el.dataset.qr); });
@@ -93,7 +95,7 @@ export function livePresent(id, token) {
   document.body.classList.add('present');
   view(`<div class="lv-present" id="pv"><p class="note">Connecting…</p></div>`);
   let ver = -1, st = null;
-  const draw = () => { if (st) { $('#pv').innerHTML = publicView(st); tickTimers($('#pv')); } };
+  const draw = () => { if (st && put($('#pv'), publicView(st))) tickTimers($('#pv')); };
   const poll = async () => {
     try {
       const s = ((await rpc('ec_live_mine', { p_token: token() })) || []).find(x => x.id === id);
@@ -167,9 +169,9 @@ export function liveConsole({ cls, token, onBack }) {
   function refresh() {
     if (!$('#lvprev')) return;
     const live = here();
-    $('#ppl').innerHTML = people(live); $('#nhere').textContent = live.length;
-    $('#lvprev').innerHTML = publicView(st); tickTimers($('#lvprev'));
-    if (st.act) { const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName); if (!typing) { $('#ctl').innerHTML = controls(st.act); bind(); } }
+    put($('#ppl'), people(live)); put($('#nhere'), String(live.length));
+    if (put($('#lvprev'), publicView(st))) tickTimers($('#lvprev'));
+    if (st.act) { const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName); if (!typing && put($('#ctl'), controls(st.act))) bind(); }
     results();
   }
   const people = live => members.map(m => `<span class="chip ${live.includes(m) ? 'mint' : ''}" title="${live.includes(m) ? 'here' : 'not seen for a while'}">${esc(m.name)}</span>`).join('') || '<span class="note">Nobody yet. Students tap Join live lesson on their home page, or enter the code.</span>';
@@ -197,7 +199,8 @@ export function liveConsole({ cls, token, onBack }) {
   // ---------- drawing the console ----------
   function draw() {
     if (!S) return;
-    const a = st.act, live = here();
+    const a = st.act, live = here(), y = $('#lvprev') ? window.scrollY : 0;   // keep the teacher's place on the page
+    setTimeout(() => y && window.scrollTo(0, y), 0);
     view(`<div class="narrow" style="max-width:1150px"><nav class="crumbs"><a href="#" id="back">← Class dashboard</a></nav>
       <div class="hero"><p class="eyebrow">Live lesson · ${esc(cls.name || cls.code)}</p><h1>Code <span class="lv-codeinline">${esc(S.code)}</span></h1>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button id="proj">📽️ Open projector view</button><button class="alt" id="endl">End lesson</button></div></div>
@@ -272,8 +275,14 @@ export function liveConsole({ cls, token, onBack }) {
       ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show results</button>' : ''}${end}</div>`; }
     return end;
   }
+  // The results card is built off-screen and swapped in only when it changed (buttons keep working, nothing jumps)
   function results() {
-    const box = $('#res'), a = st.act; if (!box) return;
+    const box = $('#res'); if (!box) return;
+    const tmp = document.createElement('div'); renderResults(tmp);
+    if (box._h !== tmp.innerHTML) { box._h = tmp.innerHTML; box.replaceChildren(...tmp.childNodes); }
+  }
+  function renderResults(box) {
+    const a = st.act;
     if (!a) { box.innerHTML = (st.log || []).length ? `<h3>Earlier in this lesson</h3><ul>${st.log.slice().reverse().map(l => `<li>${LV.KINDS[l.kind].icon} ${esc(LV.KINDS[l.kind].name)}: ${l.n} responses</li>`).join('')}</ul>` : ''; return; }
     const ev = events.filter(e => e.id > (a.from || 0) && (!a.cutoff || e.id <= a.cutoff));
     if (a.kind === 'quiz') { const r = LV.foldQuiz(a.qids[a.i], a.secs, ev); const missing = here().filter(m => !(r && r.by[m.user_id]));

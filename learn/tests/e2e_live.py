@@ -145,6 +145,12 @@ with sync_playwright() as pw:
     ok('solo race, 3 students' in T.inner_text('#ctl') and 'New teams' not in T.inner_text('#ctl'), 'solo: one lane per student')
     lanes = {team_of(p) for p in S}; ok(lanes == {0, 1, 2}, f'solo: three lanes ({lanes})')
     T.click('[data-c="bgo"]')
+    # nothing on screen moves while nobody does anything (timers aside): no redraw on every publish
+    WATCH = """(sel) => { window.__m = 0; new MutationObserver(ms => ms.forEach(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (!(el && el.closest('[data-ends],[data-left]'))) window.__m++; })).observe(document.querySelector(sel), { childList: true, subtree: true, characterData: true }); }"""
+    S[0].wait_for_selector('.lv-track.small'); T.wait_for_timeout(2500)
+    for p_, sel in ((T, '#app'), (P, '#pv'), (S[0], '#app')): p_.evaluate(WATCH, sel)
+    T.wait_for_timeout(9000)
+    ok(all(p_.evaluate('window.__m') == 0 for p_ in (T, P, S[0])), f"steady screens while idle: {[p_.evaluate('window.__m') for p_ in (T, P, S[0])]}")
     lead = {team_of(p): p for p in S}
     for step in range(6):
         for t, p in sorted(lead.items()):
