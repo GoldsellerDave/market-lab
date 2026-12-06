@@ -1,14 +1,17 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=9b65a8ea';
-import { $, $$, esc, view, toast } from './ui.js?v=9b65a8ea';
-import * as LV from './live.js?v=9b65a8ea';
-import * as L from './log.js?v=9b65a8ea';
-import { kcFor } from './kcmap.js?v=9b65a8ea';
-import { markShort } from './engine.js?v=9b65a8ea';
+import { rpc, errText, token, DEMO } from './api.js?v=0efe58d1';
+import { $, $$, esc, view, toast } from './ui.js?v=0efe58d1';
+import * as LV from './live.js?v=0efe58d1';
+import * as L from './log.js?v=0efe58d1';
+import { kcFor } from './kcmap.js?v=0efe58d1';
+import { markShort } from './engine.js?v=0efe58d1';
+import * as FX from './fx.js?v=0efe58d1';
+import { play } from './sound.js?v=0efe58d1';
 
 const LETTERS = 'ABCDEF';
+const MEDAL = ['🥇', '🥈', '🥉'];
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
 export function liveStudent({ code, band, onLeave }) {
@@ -16,7 +19,11 @@ export function liveStudent({ code, band, onLeave }) {
   const local = {};                      // what this device did in each activity (by activity id)
   const loc = () => (st && st.act ? local[st.act.id] || (local[st.act.id] = { t0: Date.now() }) : {});
   // Seconds left on a teacher-set end time, corrected for the gap between the teacher's clock and this device
-  const left = ends => (ends ? Math.max(0, Math.round(((ends - (st.pubAt || ends)) - (Date.now() - recvAt)) / 1000)) : null);
+  const rem = ends => (ends ? Math.round(((ends - (st.pubAt || ends)) - (Date.now() - recvAt)) / 1000) : null);
+  const left = ends => (ends ? Math.max(0, rem(ends)) : null);
+  // Sound effects follow the student's speaker button and the teacher's switch for the whole class
+  const sfx = n => { if (!st || st.sfx !== false) play(n); };
+  const told = {};
   const send = async (kind, item, payload) => {
     for (let i = 0; i < 2; i++) { try { return await rpc('ec_live_submit', { p_token: token.get(), p_id: sid, p_kind: kind, p_item: String(item), p_payload: payload }); } catch (e) { if (i || e.message !== 'offline') { toast(errText(e)); return null; } } }
   };
@@ -67,18 +74,28 @@ export function liveStudent({ code, band, onLeave }) {
     const t = x.teams && x.teams[me];
     return [a.phase, a.i, a.reveal, a.show, a.show ? JSON.stringify(a.res) : '', JSON.stringify(a.board || ''), a.endsAt, a.pick, a.thinkEnds, a.spot, t, a.prog && t != null ? JSON.stringify(a.prog[t]) : '', a.assign ? !!a.assign[me] : '', a.back ? JSON.stringify(a.back[me] || null) : ''].join('|');
   }
-  function tickTimers() { $$('[data-left]').forEach(el => { const s = left(+el.dataset.left); el.textContent = fmtT(s); el.classList.toggle('low', s <= 5); }); }
+  // The breakout's timer is soft: at 0 it counts the extra time and the race carries on until the teacher stops it
+  function tickTimers() {
+    $$('[data-left]').forEach(el => {
+      const s = rem(+el.dataset.left), soft = !!el.dataset.soft, over = soft && s < 0, a = st.act;
+      el.textContent = over ? `⏰ +${fmtT(-s)}` : fmtT(Math.max(0, s)); el.classList.toggle('low', s <= (soft ? 60 : 5)); el.classList.toggle('over', over);
+      if (!soft) return;
+      const run = a && a.phase === 'run', o = $('#nmover'); if (o) o.hidden = !(run && s <= 0);
+      if (run && s <= 0 && !told[a.id + el.dataset.left]) { told[a.id + el.dataset.left] = 1; sfx('horn'); }
+    });
+  }
   setInterval(() => { if (!ended && st) tickTimers(); }, 500);
 
-  function frame(inner) {
-    return view(`<div class="narrow lv-stu"><div class="lv-stubar"><span class="chip">🔴 Live · ${esc(st.code)}</span><button class="linkbtn" id="leave">Leave</button></div>${inner}</div>`), $('#leave').onclick = () => { stop(); ended = true; onLeave(); };
+  function frame(inner, cls = '') {
+    return view(`<div class="narrow lv-stu ${cls}"><div class="lv-stubar"><span class="chip">🔴 Live · ${esc(st.code)}</span><button class="linkbtn" id="leave">Leave</button></div>${inner}</div>`), $('#leave').onclick = () => { stop(); ended = true; onLeave(); };
   }
   function draw() {
     const a = st.act;
     if (!a) return frame(`<div class="hero"><h1>You're in! 🎉</h1><p class="lede">Wait for your teacher to start an activity.</p></div>`);
-    const t = a.endsAt ? `<div class="lv-timer" data-left="${a.endsAt}"></div>` : '';
+    const bo = a.kind === 'breakout', t = a.endsAt ? `<div class="lv-timer" data-left="${a.endsAt}"${bo ? ' data-soft="1"' : ''}></div>` : '';
     const D = { quiz: quiz, poll: poll2, write: write, ask: ask, chain: chain, peer: peer, breakout: breakout }[a.kind];
-    frame(`<p class="eyebrow">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</p>${t}<div id="lvb"></div>`);
+    const night = bo || (a.kind === 'quiz' && a.phase === 'board');
+    frame(`${night ? FX.lanterns(7) : ''}<p class="eyebrow">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</p>${t}${bo ? '<div id="nmover" class="nm-over" hidden>⏰ Time is up! Keep going until your teacher stops the race.</div>' : ''}<div id="lvb"></div>`, night ? 'nm nm-stu' : '');
     D(a, $('#lvb')); tickTimers();
   }
 
@@ -86,7 +103,16 @@ export function liveStudent({ code, band, onLeave }) {
   function quiz(a, el) {
     const qid = a.qids[a.i], it = LV.quizItem(qid), order = LV.quizOrder(qid, a.seed), my = loc()[qid];
     if (a.phase === 'ready') { el.innerHTML = `<div class="hero"><h2>Question ${a.i + 1} of ${a.qids.length}</h2><p class="lede">Get ready…</p></div>`; return; }
-    if (a.phase === 'board') { el.innerHTML = `<h2>Leaderboard</h2><ol class="lv-board">${(a.board || []).map((r, i) => `<li><b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span>${esc(r.name)}</span><em>${r.pts}</em></li>`).join('')}</ol>`; return; }
+    if (a.phase === 'board') {
+      const last = a.i >= a.qids.length - 1;
+      el.innerHTML = last ? FX.podiumHtml(a.board || [], { title: 'Quiz champions' }) : `<h2 class="nm-title">Leaderboard</h2>${FX.boardHtml(a.board)}`;
+      if (!loc()['b' + a.i]) { loc()['b' + a.i] = 1; if (last) { if (!st || st.sfx !== false) FX.podiumShow(); } else sfx('drum'); }
+      return;
+    }
+    if (a.phase === 'reveal' && my && !loc()['rv' + qid]) {
+      loc()['rv' + qid] = 1;
+      if (it.options[my.k].right) { sfx('ok'); setTimeout(() => FX.confetti({ n: 40 }), 50); } else sfx('bad');
+    }
     if (a.phase === 'open' && !my) { loc()['t' + qid] ||= Date.now(); }
     el.innerHTML = `<h2 class="lv-q">${esc(it.stem)}</h2><div class="lv-opts big">${order.map((k, j) => { const o = it.options[k], mine = my && my.k === k;
       const cls = a.phase === 'reveal' ? (o.right ? 'right' : mine ? 'wrong' : 'dim') : mine ? 'sel' : '';
@@ -165,50 +191,89 @@ export function liveStudent({ code, band, onLeave }) {
     el.innerHTML = `<h2 class="lv-q">${esc(q.q)}</h2>${got ? `<div class="fb ok"><b>A classmate gave you ${got.marks} of ${q.marks} marks</b>${got.ticks.length ? `Points they found: ${got.ticks.map(i => esc(q.groups[i].label)).join('; ')}.` : ''}${got.comment ? `<br>Tip: ${esc(got.comment)}` : ''}</div>` : '<p class="lv-small">No marks for you this time.</p>'}
       ${q.chain ? `<h3>A model answer</h3><ol class="lv-chain">${q.chain.map(l => `<li>${esc(l.replace(/[{}]/g, ''))}</li>`).join('')}</ol>` : ''}`;
   }
-  // ---------- breakout ----------
+  // ---------- breakout: the night market ----------
   function breakout(a, el) {
     const t = st.teams[me];
-    if (t == null) { el.innerHTML = '<div class="hero"><h2>You are not in a team</h2><p class="lede">Ask your teacher to add you (they can make new teams).</p></div>'; return; }
+    if (t == null) { el.innerHTML = '<div class="nm-intro"><div class="nm-bigicon">🏮</div><h2>You are not in a team yet</h2><p>Ask your teacher to add you (they can add new arrivals).</p></div>'; return; }
     const [ic, nm] = LV.laneLabel(a, t), p = (a.prog || {})[t] || { stage: 0, digits: [], score: 0, hints: [] }, mates = a.solo ? '' : ((a.who || {})[t] || []).join(', ');
-    const banner = `<div class="lv-teambar"><b>${a.solo ? '🏃 Solo race' : `${ic} Team ${esc(nm)}`}</b><span>${esc(mates)}</span><em>${p.score} pts</em></div>`;
-    if (a.phase === 'teams') { el.innerHTML = banner + `<div class="hero"><h2>🔐 Night Market Elasticity Escape</h2><p class="lede">The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code. ${a.solo ? 'You race on your own, with your own numbers.' : 'Work together: anyone in your team can answer.'} Wait for the start…</p></div>`; return; }
-    if (a.phase === 'end' || p.done) {
-      el.innerHTML = banner + `<div class="hero"><h2>${p.done ? `🎉 You opened the cash box!${p.rank ? ` Place ${p.rank}` : ''}` : '⏱️ Time is up'}</h2><p class="lede">Your team scored ${p.score} points.</p></div>`; return; }
-    const my = loc(), S = LV.STATIONS;
-    const path = `<div class="lv-track small">${S.map((s, i) => `<span class="${i < p.stage ? 'done' : i === p.stage ? 'here' : ''}">${s.icon}</span>`).join('')}<span class="${p.stage >= S.length ? 'here' : ''}">🔐</span></div>
-      <p class="lv-small">Digits found: <b class="lv-digits">${(p.digits || []).join(' ') || '–'}</b></p>`;
-    if (p.stage >= S.length) {
-      el.innerHTML = banner + path + `<h2 class="lv-q">🔐 The cash box</h2><p>Type the five digits in the order you found them.</p><input id="vc" inputmode="numeric" maxlength="5" style="font-size:1.6rem;letter-spacing:.3em;text-align:center"><button id="vs" style="width:100%;margin-top:8px">Open the box</button><p class="lv-small" id="vf" aria-live="polite"></p>`;
-      $('#vs').onclick = async () => { const c = $('#vc').value.replace(/\D/g, ''); if (c.length !== 5) return;
-        if (c === (p.digits || []).join('')) pending = { act: a.id, t, stage: S.length, kind: 'bo-vault', payload: { code: c }, at: Date.now() };
-        await send('bo-vault', S.length, { code: c }); $('#vf').textContent = c === (p.digits || []).join('') ? '✔ Opening…' : '✘ That code does not open it. Check the order of your digits.'; };
+    const my = loc(), S = LV.STATIONS, cash = { icon: '🔐', stall: 'Cash box', c: '#c9a227' };
+    const banner = `<div class="nm-teambar"><b>${a.solo ? `${esc(ic)} ${esc(nm)}` : `${esc(ic)} Team ${esc(nm)}`}</b><span>${esc(mates)}</span><em id="nmpts"><b>${p.score}</b> 🪙</em></div>`;
+    if (a.phase === 'teams') {
+      el.innerHTML = banner + `<div class="nm-intro"><div class="nm-bigicon">🔐</div><h2>Night Market Escape</h2>
+        <p>The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code.</p>
+        <div class="nm-path">${[...S, cash].map(s => `<span style="--c:${s.c}">${s.icon}</span>`).join('<i></i>')}</div>
+        <p>${a.solo ? 'You race on your own, with your own numbers.' : 'Work together: anyone in your team can answer.'}</p><p class="nm-wait">Waiting for the start<span class="dots"></span></p></div>`;
       return;
     }
-    const i = p.stage, st0 = S[i], q = LV.stationQ(i, LV.stationSeed(a.seed, t, i)), key = 's' + i;
+    if (a.phase === 'end' || p.done) {
+      const order = LV.raceOrder(a), place = order.indexOf(t) + 1, top = place && place <= 3;
+      el.innerHTML = banner + `<div class="nm-win ${p.done ? 'open' : ''}"><div class="nm-bigicon">${p.done ? '🔓' : '🏁'}</div>
+        <h2>${p.done ? 'You opened the cash box!' : 'The race is over'}</h2>${a.phase === 'end' || p.rank ? `<div class="nm-medal">${top ? MEDAL[place - 1] : '🎉'}</div><p class="nm-place">${a.phase === 'end' ? `Place ${place} of ${a.teams}` : `Place ${p.rank}`}</p>` : ''}
+        <p class="nm-score"><b>${p.score}</b> 🪙</p><p class="nm-wait">${a.phase === 'end' ? 'Look at the board for the podium!' : 'Watch the board while the others race'}<span class="dots"></span></p></div>`;
+      // Celebrate once when the box opens, and once more at the end for a place on the podium
+      if (p.done && !my.cD) { my.cD = 1; sfx('unlock'); FX.confetti(); setTimeout(() => FX.rain('🪙', 24), 400); }
+      if (a.phase === 'end' && !my.cE) { my.cE = 1; if (top) { sfx('podium'); FX.fireworks(4); } else sfx('gong'); }
+      return;
+    }
+    const i = Math.min(p.stage, S.length), enter = my.lastStage !== i; my.lastStage = i;
+    if (enter && i > 0) sfx('whoosh');
+    const digitOf = k => ((p.digits || [])[k] != null ? p.digits[k] : my['s' + k] && my['s' + k].ok ? LVdigit(a, t, k) : null);
+    const path = `<div class="nm-path">${[...S, cash].map((s, k) => `<span class="${k < i ? 'done' : k === i ? 'here' : ''}" style="--c:${s.c}">${k < i ? '✔' : s.icon}</span>`).join('<i></i>')}</div>`;
+    // The digit slots of the cash-box code; a digit that has just been found pops in (once)
+    const seen = my.seen || 0, found = S.filter((_, k) => digitOf(k) != null).length; my.seen = found;
+    const slots = `<div class="nm-code" id="nmcode" aria-label="Digits found">${S.map((_, k) => { const d = digitOf(k); return `<span class="${d != null ? `on${k >= seen ? ' new' : ''}` : ''}">${d != null ? esc(d) : '?'}</span>`; }).join('')}</div>`;
+    if (i >= S.length) {
+      my.vault ||= {};
+      el.innerHTML = banner + path + slots + `<div class="nm-stall nm-vault ${enter ? 'enter' : ''}" id="nmstall" style="--c:${cash.c}"><div class="nm-awning"></div><div class="nm-sign">🔐 The cash box</div><div class="nm-body">
+        <div class="nm-lock" id="nmlock">${my.vault.ok ? '🔓' : '🔒'}</div><p>Type the five digits in the order you found them.</p>
+        <input id="vc" class="nm-codein" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Cash box code" value="${esc(my.vault.c || '')}" ${my.vault.ok ? 'disabled' : ''}>
+        ${my.vault.ok ? '<p class="nm-wait">Opening the box<span class="dots"></span></p>' : '<button id="vs" style="width:100%;margin-top:8px">Open the box</button>'}<p class="lv-small" id="vf" aria-live="polite">${my.vault.msg || ''}</p></div></div>`;
+      const vs = $('#vs'); if (vs) vs.onclick = async () => {
+        const c = $('#vc').value.replace(/\D/g, ''); if (c.length !== 5) return; my.vault.c = c;
+        const ok = c === (p.digits || []).join('');
+        if (ok) { pending = { act: a.id, t, stage: S.length, kind: 'bo-vault', payload: { code: c }, at: Date.now() }; my.vault.ok = true; my.vault.msg = ''; sfx('unlock'); breakout(a, el); FX.confetti({ n: 60, at: '#nmlock' }); }
+        else { my.vault.msg = `✘ That code does not open it (−${LV.FEES.vaultWrong} 🪙). Check the order of your digits.`; sfx('bad'); breakout(a, el); FX.shake('#nmstall'); }
+        await send('bo-vault', S.length, { code: c });
+      };
+      return;
+    }
+    const st0 = S[i], q = LV.stationQ(i, LV.stationSeed(a.seed, t, i)), key = 's' + i;
     my[key] ||= { tries: 0, t0: Date.now() };
-    const hint = (p.hints || []).includes(i) || my[key].hint;
-    const head = banner + path + `<h2 class="lv-q">${st0.icon} ${esc(st0.stall)}</h2><p>${esc(st0.task)}</p>`;
-    const foot = `<div id="bf" aria-live="polite">${my[key].ok ? `<div class="fb ok"><b>✔ Right! Your team's digit: ${esc(LVdigit(a, t, i))}</b>Opening the next stall…</div>` : my[key].msg || ''}</div>
-      ${hint ? `<div class="fb tip"><b>Hint</b>${esc(LV.HINTS[q.id])}</div>` : `<button class="alt" id="bh">Hint (costs ${LV.FEES.hint} points)</button>`}`;
+    const hint = (p.hints || []).includes(i) || my[key].hint, solved = my[key].ok;
+    const head = banner + path + slots + `<div class="nm-stall ${enter ? 'enter' : ''}" id="nmstall" style="--c:${st0.c}"><div class="nm-awning"></div>
+      <div class="nm-sign">${st0.icon} ${esc(st0.stall)} <small>Stall ${i + 1} of ${S.length}</small></div><div class="nm-body"><p class="nm-task">${esc(st0.task)}</p>`;
+    // After a right answer the stall is closed: no more buttons, just the digit and a wait for the next stall to open
+    if (solved) {
+      el.innerHTML = head + `<div class="nm-solved"><div class="nm-stamp">✔ Solved!</div><p>Your ${a.solo ? '' : "team's "}digit: <b class="nm-digit">${esc(LVdigit(a, t, i))}</b></p>
+        <p class="nm-wait">🚶 Walking to the next stall<span class="dots"></span></p></div></div></div>`;
+      return;
+    }
+    const foot = `<div id="bf" aria-live="polite">${my[key].msg || ''}</div>
+      ${hint ? `<div class="fb tip"><b>Hint</b>${esc(LV.HINTS[q.id])}</div>` : `<button class="alt nm-hint" id="bh">💡 Hint (costs ${LV.FEES.hint} 🪙)</button>`}</div></div>`;
     const submit = async ans => {
       if (my[key].ok) return;
       const ok = LV.checkStation(q, ans); my[key].tries++;
       logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, item: { st: q.id }, kc: q.kc, attempt: my[key].tries, outcome: ok ? 'correct' : 'incorrect', response: JSON.stringify(ans).slice(0, 400), duration_ms: Date.now() - my[key].t0 });
-      my[key].ok = ok; my[key].msg = ok ? '' : `<div class="fb no"><b>Not yet. Try again (−${LV.FEES.wrong} points).</b></div>`;
+      my[key].ok = ok; my[key].msg = ok ? '' : `<div class="fb no"><b>Not yet. Try again (−${LV.FEES.wrong} 🪙).</b></div>`;
+      const from = $('#bs') ? $('#bs').getBoundingClientRect() : null;
       if (ok) pending = { act: a.id, t, stage: i, kind: 'bo-answer', payload: { a: ans }, at: Date.now() };
-      breakout(a, el); await send('bo-answer', i, { a: ans });
+      breakout(a, el);
+      if (ok) { sfx('coin'); setTimeout(() => sfx('ok'), 120); FX.coins(from ? { x: from.left + from.width / 2, y: from.top } : '#nmstall', '#nmcode', 7); FX.confetti({ n: 36, at: '.nm-stamp' }); }
+      else { sfx('bad'); FX.shake('#nmstall'); }
+      await send('bo-answer', i, { a: ans });
     };
     if (q.id === 'words') {
       my[key].place ||= {}; const pl = my[key].place;
       el.innerHTML = head + `<div class="vwords">${q.words.map(w => `<button class="vword ${my[key].sel === w ? 'sel' : ''} ${Object.values(pl).includes(w) ? 'placed' : ''}" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>
         <div class="vmeans">${q.defs.map((d, k) => `<button class="vmean ${pl[k] ? 'filled' : ''}" data-m="${k}"><span class="vslot">${esc(pl[k] || '?')}</span><span class="vdef">${esc(d)}</span></button>`).join('')}</div>
         <button id="bs" style="width:100%;margin-top:10px" ${Object.keys(pl).length < q.words.length ? 'disabled' : ''}>Check</button>` + foot;
-      $$('[data-w]', el).forEach(b => (b.onclick = () => { my[key].sel = my[key].sel === b.dataset.w ? null : b.dataset.w; breakout(a, el); }));
-      $$('[data-m]', el).forEach(b => (b.onclick = () => { const m = b.dataset.m, w = my[key].sel; if (!w) { delete pl[m]; } else { Object.keys(pl).forEach(k => { if (pl[k] === w) delete pl[k]; }); pl[m] = w; my[key].sel = null; } breakout(a, el); }));
+      $$('[data-w]', el).forEach(b => (b.onclick = () => { my[key].sel = my[key].sel === b.dataset.w ? null : b.dataset.w; sfx('tap'); breakout(a, el); }));
+      $$('[data-m]', el).forEach(b => (b.onclick = () => { const m = b.dataset.m, w = my[key].sel; if (!w) { delete pl[m]; } else { Object.keys(pl).forEach(k => { if (pl[k] === w) delete pl[k]; }); pl[m] = w; my[key].sel = null; sfx('flip'); } breakout(a, el); }));
       $('#bs').onclick = () => submit(Object.fromEntries(Object.entries(pl).map(([k, w]) => [w, q.defs[k]])));
     } else if (q.id === 'calc') {
       el.innerHTML = head + `${q.lines.map(l => `<p class="event">${esc(l)}</p>`).join('')}<p class="lv-small">PED = % change in quantity demanded ÷ % change in price (to 1 or 2 decimal places)</p>
-        <div class="numrow"><input id="bn" inputmode="decimal" aria-label="PED"></div><button id="bs" style="width:100%;margin-top:8px">Check</button>` + foot;
+        <div class="numrow"><input id="bn" inputmode="decimal" aria-label="PED" value="${esc(my[key].v || '')}"></div><button id="bs" style="width:100%;margin-top:8px">Check</button>` + foot;
+      $('#bn').oninput = e => { my[key].v = e.target.value; };
       $('#bs').onclick = () => { const v = $('#bn').value.replace(/[−–]/g, '-').trim(); if (v) submit(v); };
     } else if (q.id === 'curve' || q.id === 'revenue') {
       const text = q.id === 'curve' ? q.story : `The PED for ${q.good} is ${String(q.ped).replace('-', '−')}. The seller ${q.up ? 'raises' : 'cuts'} the price by ${q.pct}%. What happens to the seller's total revenue?`;
@@ -216,14 +281,14 @@ export function liveStudent({ code, band, onLeave }) {
       $$('[data-o]', el).forEach(b => (b.onclick = () => submit(b.dataset.o)));
     } else {
       my[key].ord ||= q.start.slice(); const o = my[key].ord;
-      el.innerHTML = head + `<p class="lv-small">Top = most inelastic, bottom = most elastic.</p><ol class="lv-order">${o.map((x, k) => `<li><span>${esc(q.items[x])}</span><span class="lv-arrows"><button class="alt small" data-up="${k}" ${k ? '' : 'disabled'} aria-label="Move up">▲</button><button class="alt small" data-dn="${k}" ${k < o.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button></span></li>`).join('')}</ol>
+      el.innerHTML = head + `<p class="lv-small">Top = most inelastic, bottom = most elastic.</p><ol class="lv-order">${o.map((x, k) => `<li data-fk="o${x}"><span>${esc(q.items[x])}</span><span class="lv-arrows"><button class="alt small" data-up="${k}" ${k ? '' : 'disabled'} aria-label="Move up">▲</button><button class="alt small" data-dn="${k}" ${k < o.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button></span></li>`).join('')}</ol>
         <button id="bs" style="width:100%">Check</button>` + foot;
-      const mv = (x, y) => { [o[x], o[y]] = [o[y], o[x]]; breakout(a, el); };
+      const mv = (x, y) => { [o[x], o[y]] = [o[y], o[x]]; sfx('tap'); FX.flip(el, () => { breakout(a, el); return true; }); };
       $$('[data-up]', el).forEach(b => (b.onclick = () => mv(+b.dataset.up, +b.dataset.up - 1)));
       $$('[data-dn]', el).forEach(b => (b.onclick = () => mv(+b.dataset.dn, +b.dataset.dn + 1)));
       $('#bs').onclick = () => submit(o.slice());
     }
-    const bh = $('#bh'); if (bh) bh.onclick = async () => { my[key].hint = true; breakout(a, el); await send('bo-hint', i, {}); logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, kc: q.kc, outcome: 'hint', help: ['hint'] }); };
+    const bh = $('#bh'); if (bh) bh.onclick = async () => { my[key].hint = true; sfx('flip'); breakout(a, el); await send('bo-hint', i, {}); logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, kc: q.kc, outcome: 'hint', help: ['hint'] }); };
   }
   const LVdigit = (a, t, i) => LV.vaultCode(a.seed, t)[i];
 

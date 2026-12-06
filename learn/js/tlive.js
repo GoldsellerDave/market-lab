@@ -2,11 +2,13 @@
 // The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
 // publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
 // A reload rebuilds everything from the session's events (resume).
-import { rpc, errText, DEMO } from './api.js?v=9b65a8ea';
-import { $, $$, esc, view, toast, busy } from './ui.js?v=9b65a8ea';
-import * as LV from './live.js?v=9b65a8ea';
-import { UNITS } from './units.js?v=9b65a8ea';
-import { CONTENT } from './content.js?v=9b65a8ea';
+import { rpc, errText, DEMO } from './api.js?v=0efe58d1';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=0efe58d1';
+import * as LV from './live.js?v=0efe58d1';
+import { UNITS } from './units.js?v=0efe58d1';
+import { CONTENT } from './content.js?v=0efe58d1';
+import * as FX from './fx.js?v=0efe58d1';
+import * as SND from './sound.js?v=0efe58d1';
 
 const T_TICK = 1500;
 const PRESENT_S = 40;   // seen in the last 40 s = here
@@ -14,6 +16,7 @@ const fmtT = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(
 const leftOf = a => (a && a.endsAt ? Math.max(0, Math.round((a.endsAt - Date.now()) / 1000)) : null);
 const pctx = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const LETTERS = 'ABCDEF';
+const MEDAL = ['🥇', '🥈', '🥉'];
 const joinUrl = code => { const u = new URL('index.html', location.href); if (DEMO) u.searchParams.set('demo', '1'); u.hash = '#/live/' + code; return u.href; };
 
 // QR code for the join link (qrcode-generator from a CDN; the code alone still works if it cannot load)
@@ -32,11 +35,13 @@ export function publicView(st, now = Date.now()) {
   if (!a) return `<div class="lv-join"><p class="eyebrow">Join the live lesson</p><div class="lv-code">${esc(st.code)}</div>
     <p>Open <b>EcoLogic Learn</b>, sign in, and tap <b>Join live lesson</b> (or enter the code).</p><div class="lv-qr" data-qr="${esc(joinUrl(st.code))}"></div>
     <p class="note">${st.here || 0} joined</p></div>`;
-  const timer = a.endsAt ? `<div class="lv-timer" data-ends="${a.endsAt}"></div>` : '';
+  const timer = a.endsAt ? `<div class="lv-timer" data-ends="${a.endsAt}"${a.kind === 'breakout' ? ' data-soft="1"' : ''}></div>` : '';
   const head = `<div class="lv-top"><span class="chip">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</span><span class="lv-small">Code ${esc(st.code)}</span>${timer}</div>`;
   if (a.kind === 'quiz') {
     const it = LV.quizItem(a.qids[a.i]), order = LV.quizOrder(it.id, a.seed), r = a.res || {};
-    if (a.phase === 'board') return head + `<h2 class="lv-q">Leaderboard after question ${a.i + 1} of ${a.qids.length}</h2>${board(a.board)}`;
+    if (a.phase === 'board') return a.i >= a.qids.length - 1
+      ? `<div class="nm nm-show">${head}${FX.lanterns()}${FX.podiumHtml(a.board || [], { title: 'Quiz champions' })}</div>`
+      : `<div class="nm">${head}<h2 class="nm-title">Leaderboard after question ${a.i + 1} of ${a.qids.length}</h2>${FX.boardHtml(a.board)}</div>`;
     const reveal = a.phase === 'reveal';
     return head + `<p class="lv-small">Question ${a.i + 1} of ${a.qids.length}${a.phase === 'open' ? ` · ${r.n || 0} answered` : ''}</p><h2 class="lv-q">${esc(it.stem)}</h2>
       <div class="lv-opts">${order.map((k, j) => { const o = it.options[k], c = reveal ? (r.counts || [])[k] || 0 : 0;
@@ -66,36 +71,59 @@ export function publicView(st, now = Date.now()) {
     return head + `<h2 class="lv-q">${esc(q.q)} <span class="chip">${q.marks} marks</span></h2><p class="lv-step">${esc(ph)}</p>
       <p class="lv-small">${r.answers || 0} answers · ${r.marked || 0} marked</p>${a.phase === 'back' && q.chain ? `<ol class="lv-chain">${q.chain.map(l => `<li>${esc(l.replace(/[{}]/g, ''))}</li>`).join('')}</ol>` : ''}`;
   }
-  if (a.kind === 'breakout') return head + breakoutBoard(a);
+  if (a.kind === 'breakout') return breakoutBoard(a, head, now);
   return head;
 }
-function board(rows) {
-  return `<ol class="lv-board">${(rows || []).map((r, i) => `<li><b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span>${esc(r.name)}</span><em>${r.pts}</em></li>`).join('') || '<li>No answers yet</li>'}</ol>`;
-}
-function breakoutBoard(a) {
-  const P = a.prog || {}, n = LV.STATIONS.length + 1, MAXL = 12;
-  // Solo: the lanes in race order, the first 12 on screen
-  const lanes = a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t), out = Object.values(P).filter(p => p.done).length;
-  return `<h2 class="lv-q">🔐 Night Market Elasticity Escape${a.solo ? ' · solo race' : ''}</h2><p class="lv-small">Five stalls, five digits: open the cash box first!${a.solo ? ` ${out} of ${a.teams} have escaped.` : ''}</p>
-    <div class="lv-race ${a.solo ? 'solo' : ''}">${lanes.slice(0, a.solo ? MAXL : lanes.length).map(t => { const p = P[t] || { stage: 0, score: 0 }, [ic, nm] = LV.laneLabel(a, t);
-      const at = p.done ? n : p.stage;
-      return `<div class="lv-lane"><span class="lv-team">${ic} ${esc(nm)}</span><div class="lv-track">${LV.STATIONS.map((s, i) => `<span class="${i < at ? 'done' : i === at ? 'here' : ''}" title="${esc(s.stall)}">${s.icon}</span>`).join('')}
-        <span class="${p.done ? 'done' : at === n - 1 ? 'here' : ''}" title="Cash box">🔐</span></div><em>${p.done ? `${['🥇', '🥈', '🥉'][p.rank - 1] || '✔'} ` : ''}${p.score} pts</em></div>`; }).join('')}</div>
-    ${a.solo && lanes.length > MAXL ? `<p class="lv-small">…and ${lanes.length - MAXL} more racing</p>` : ''}`;
+// The breakout on the projector: a night-market street per team, each runner moving from stall to stall
+function breakoutBoard(a, head, now) {
+  const P = a.prog || {}, S = LV.STATIONS, n = S.length, MAXL = 12, out = Object.values(P).filter(p => p.done).length;
+  if (a.phase === 'end') {
+    return `<div class="nm nm-show">${head}${FX.lanterns()}${FX.podiumHtml(LV.standings(a).slice(0, 10), { title: 'Night Market champions', unit: '🪙',
+      note: `${out} of ${a.teams} ${a.solo ? 'students' : 'teams'} opened the cash box` })}</div>`;
+  }
+  const lanes = a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t);
+  const over = a.phase === 'run' && a.endsAt && now > a.endsAt;
+  const booths = [...S, { icon: '🔐', stall: 'Cash box', c: '#c9a227' }];
+  const lane = t => {
+    const p = P[t] || { stage: 0, score: 0 }, [ic, nm] = LV.laneLabel(a, t), at = p.done ? n : Math.min(p.stage || 0, n);
+    return `<div class="nm-lane ${p.done ? 'out' : ''}" data-fk="L${t}"><span class="nm-team">${esc(nm)}</span>
+      <div class="nm-road">${booths.map((s, i) => `<span class="nm-booth ${p.done || i < at ? 'done' : i === at ? 'here' : ''}" style="--c:${s.c};grid-column:${i + 1}">${i === n && p.done ? '🔓' : s.icon}</span>`).join('')}
+        <span class="nm-runner" data-fk="R${t}" style="grid-column:${at + 1}"><i>${esc(ic)}</i></span></div>
+      <em class="nm-pts">${p.done ? `${MEDAL[p.rank - 1] || '🔓'} ` : ''}<b>${p.score || 0}</b> 🪙</em></div>`;
+  };
+  return `<div class="nm">${head}${FX.lanterns()}<h2 class="nm-title">🔐 Night Market Escape${a.solo ? ' · solo race' : ''}</h2>
+    <p class="nm-sub">${a.phase === 'teams' ? (a.solo ? 'Everyone races alone. Get ready…' : 'Find your team. The race starts soon!') : over ? '⏰ Time is up! Keep going until your teacher stops the race.' : 'Five stalls, five digits: open the cash box first!'}${a.solo && a.phase !== 'teams' ? ` · ${out} of ${a.teams} escaped` : ''}</p>
+    <div class="nm-lane nm-head"><span></span><div class="nm-road">${booths.map(s => `<span style="--c:${s.c}">${s.icon}<small>${esc(s.stall)}</small></span>`).join('')}</div><span></span></div>
+    <div class="nm-street ${a.solo ? 'solo' : ''}">${lanes.slice(0, a.solo ? MAXL : lanes.length).map(lane).join('')}</div>
+    ${a.solo && lanes.length > MAXL ? `<p class="nm-sub">…and ${lanes.length - MAXL} more racing</p>` : ''}</div>`;
 }
 // Replace an element's content only when it really changed, so screens do not flicker or jump every second
 function put(el, html) { if (!el || el._h === html) return false; el.innerHTML = html; el._h = html; return true; }
 function tickTimers(root) {
-  $$('[data-ends]', root).forEach(el => { const s = Math.max(0, Math.round((+el.dataset.ends - Date.now()) / 1000)); el.textContent = fmtT(s); el.classList.toggle('low', s <= 5); });
+  $$('[data-ends]', root).forEach(el => {
+    const s = Math.round((+el.dataset.ends - Date.now()) / 1000), soft = el.dataset.soft && s < 0;
+    el.textContent = soft ? `⏰ +${fmtT(-s)}` : fmtT(Math.max(0, s)); el.classList.toggle('low', s <= (el.dataset.soft ? 60 : 5)); el.classList.toggle('over', !!soft);
+  });
   $$('[data-qr]', root).forEach(el => { if (!el.innerHTML) el.innerHTML = qrSvg(el.dataset.qr); });
 }
 
 // ---------- the projector window ----------
+// The projector plays the sounds and the big effects (students' devices play their own, quieter ones). Browsers only
+// allow sound after a tap, so the teacher taps the sound button once.
 export function livePresent(id, token) {
   document.body.classList.add('present');
-  view(`<div class="lv-present" id="pv"><p class="note">Connecting…</p></div>`);
-  let ver = -1, st = null;
-  const draw = () => { if (st && put($('#pv'), publicView(st))) tickTimers($('#pv')); };
+  view(`<div class="lv-present" id="pv"><p class="note">Connecting…</p></div><button class="nm-sndbtn" id="psnd">🔇 Tap for sound</button>`);
+  let ver = -1, st = null, prev = null, armed = false, lastS = null;
+  const told = {};
+  const sbtn = () => { $('#psnd').textContent = armed && SND.soundOn() ? '🔊 Sound on' : '🔇 Sound off'; };
+  $('#psnd').onclick = () => { SND.setSound(armed ? !SND.soundOn() : true); armed = true; SND.play('coin'); sbtn(); };
+  const draw = () => {
+    if (!st) return;
+    const pv = $('#pv');
+    if (FX.flip(pv, () => put(pv, publicView(st)))) tickTimers(pv);
+    try { cues(prev, st); } catch { }
+    prev = JSON.parse(JSON.stringify(st));
+  };
   const poll = async () => {
     try {
       const s = ((await rpc('ec_live_mine', { p_token: token() })) || []).find(x => x.id === id);
@@ -103,7 +131,43 @@ export function livePresent(id, token) {
       if (s.version !== ver) { ver = s.version; st = s.state; draw(); }
     } catch { }
   };
-  poll(); setInterval(poll, 1000); setInterval(() => tickTimers($('#pv')), 500);
+  // Sounds and effects for what changed since the last state
+  function cues(p, s) {
+    const a = s.act, b = p && p.act, same = b && a && b.id === a.id;
+    if (!a) return;
+    if (a.kind === 'breakout') {
+      if (same && b.phase === 'teams' && a.phase === 'run') FX.countdown();
+      if (a.phase === 'end' && !(same && b.phase === 'end')) FX.podiumShow();
+      if (same && a.phase === 'run') for (const [t, q] of Object.entries(a.prog || {})) {
+        const o = (b.prog || {})[t]; if (!o) continue;
+        const ln = document.querySelector(`[data-fk="L${t}"]`), rn = ln && ln.querySelector('.nm-runner'), [ic, nm] = LV.laneLabel(a, +t);
+        if (q.done && !o.done) {
+          FX.firework(rn || ln); FX.confetti({ n: 50, at: rn || ln }); if (ln) FX.float(`+${q.score - o.score} 🪙`, rn || ln);
+          FX.banner(`${esc(ic)} <b>${esc(nm)}</b> opened the cash box! ${MEDAL[q.rank - 1] || '🔓'}`, { big: true, sound: 'unlock', ms: 3200 });
+        } else if (q.stage > o.stage) {
+          SND.play('coin'); if (ln) FX.float(`+${q.score - o.score} 🪙`, rn || ln);
+          if (!a.solo) { const stl = LV.STATIONS[q.stage - 1]; FX.banner(`${esc(ic)} <b>${esc(nm)}</b> solved the ${stl.icon} ${esc(stl.stall)}!`, { ms: 1800 }); }
+        }
+      }
+    }
+    if (a.kind === 'quiz') {
+      if (same && b.phase !== 'reveal' && a.phase === 'reveal') SND.play('gong');
+      if (a.phase === 'board' && !(same && b.phase === 'board')) { if (a.i >= a.qids.length - 1) FX.podiumShow(); else { SND.play('drum'); setTimeout(() => SND.play('coin'), 1500); } }
+    }
+  }
+  // Countdown ticks, and the horn when the breakout's time is up (the race carries on until the teacher stops it)
+  function clock() {
+    tickTimers($('#pv'));
+    const a = st && st.act; if (!a || !a.endsAt) return;
+    const live = a.kind === 'breakout' ? a.phase === 'run' : a.kind === 'quiz' && a.phase === 'open'; if (!live) return;
+    const s = Math.ceil((a.endsAt - Date.now()) / 1000);
+    if (s !== lastS) { lastS = s; if (s > 0 && s <= (a.kind === 'quiz' ? 5 : 10)) SND.play('tick'); }
+    if (a.kind === 'breakout' && s <= 0 && !told[a.id + a.endsAt]) {
+      told[a.id + a.endsAt] = 1; SND.play('horn');
+      FX.banner('⏰ Time is up! Keep going: your teacher will stop the race.', { big: true, ms: 4000 });
+    }
+  }
+  poll(); setInterval(poll, 1000); setInterval(clock, 250);
 }
 
 // ---------- the console ----------
@@ -151,7 +215,8 @@ export function liveConsole({ cls, token, onBack }) {
       const prog = LV.foldBreakout(a, ev, uid => st.teams[uid]);
       a.prog = Object.fromEntries(Object.entries(prog).map(([t, p]) => [t, { stage: p.stage, digits: p.digits, score: p.score, hints: p.hints, done: !!p.done, rank: p.rank || null, wrong: p.wrong }]));
       const allOut = Object.values(prog).every(p => p.done);
-      if (a.phase === 'run' && ((a.endsAt && Date.now() > a.endsAt) || allOut)) { a.phase = 'end'; a.endsAt = null; a.cutoff = after; }
+      // The timer does not end the race: when time is up, teams keep going until the teacher stops it (or all escape)
+      if (a.phase === 'run' && allOut) { a.phase = 'end'; a.endsAt = null; a.cutoff = after; }
     }
   }
   function publish(now) {
@@ -184,7 +249,10 @@ export function liveConsole({ cls, token, onBack }) {
       a.phase = p;
       if (p === 'open') { a.endsAt = Date.now() + a.secs * 1000; a.cutoff = null; a.from = after; }
       if (p === 'reveal') { a.endsAt = null; a.cutoff = after; (a.windows || (a.windows = []))[a.i] = [a.from, after]; }
-      if (p === 'board') a.board = LV.quizTotals(quizResults(a)).slice(0, 5).map(x => ({ name: nameOf(x.uid), pts: x.pts }));
+      if (p === 'board') {
+        const was = (a.board || []).map(r => r.name), last = a.i >= a.qids.length - 1;
+        a.board = LV.quizTotals(quizResults(a)).slice(0, last ? 10 : 5).map((x, k) => { const name = nameOf(x.uid), j = was.indexOf(name); return { name, pts: x.pts, move: j < 0 ? 0 : j - k }; });
+      }
     }
     fold(); publish(true); draw();
   }
@@ -203,7 +271,7 @@ export function liveConsole({ cls, token, onBack }) {
     setTimeout(() => y && window.scrollTo(0, y), 0);
     view(`<div class="narrow" style="max-width:1150px"><nav class="crumbs"><a href="#" id="back">← Class dashboard</a></nav>
       <div class="hero"><p class="eyebrow">Live lesson · ${esc(cls.name || cls.code)}</p><h1>Code <span class="lv-codeinline">${esc(S.code)}</span></h1>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button id="proj">📽️ Open projector view</button><button class="alt" id="endl">End lesson</button></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button id="proj">📽️ Open projector view</button><button class="alt" id="sfx" aria-pressed="${st.sfx !== false}">${st.sfx !== false ? '🔊 Sounds on students\' devices: on' : '🔇 Sounds on students\' devices: off'}</button><button class="alt" id="endl">End lesson</button></div></div>
       <div class="lv-cols"><div>
         <div class="tcard"><h3>Here now (<span id="nhere">${live.length}</span>)</h3><div class="lv-people" id="ppl">${people(live)}</div></div>
         <div class="tcard" id="ctl">${a ? controls(a) : launcher()}</div>
@@ -211,6 +279,7 @@ export function liveConsole({ cls, token, onBack }) {
       </div><div><div class="tcard"><p class="eyebrow">What the class sees</p><div class="lv-preview" id="lvprev">${publicView(st)}</div></div></div></div></div>`);
     tickTimers($('#lvprev'));
     $('#back').onclick = e => { e.preventDefault(); stop(); onBack(); };
+    $('#sfx').onclick = () => { st.sfx = st.sfx === false; publish(true); draw(); };
     $('#proj').onclick = () => { const u = new URL(location.href); u.hash = ''; u.searchParams.set('present', S.id); window.open(u.href, 'ecl-projector'); };
     confirm2($('#endl'), 'Tap again to end for everyone', async () => { try { await rpc('ec_live_end', { p_token: T(), p_id: S.id }); } catch { } stop(); onBack(); });
     bind(); results();
@@ -272,7 +341,9 @@ export function liveConsole({ cls, token, onBack }) {
     if (a.kind === 'breakout') { const late = here().filter(m => !(m.user_id in st.teams)).length;
       return `<h3>🔐 Breakout · ${a.solo ? `solo race, ${a.teams} students` : `${a.teams} teams`}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? `<button data-c="bgo">Start the race</button>${a.solo ? '' : '<button class="alt" data-c="bshuffle">New teams</button>'}` : ''}
       ${late && a.phase !== 'end' ? `<button class="alt" data-c="badd">Add ${late} new arrival${late > 1 ? 's' : ''}</button>` : ''}
-      ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show results</button>' : ''}${end}</div>`; }
+      ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show the podium</button>' : ''}${end}</div>
+      ${a.phase === 'run' && a.endsAt && Date.now() > a.endsAt ? '<p class="note">⏰ Time is up. Teams can keep going: press <b>Stop and show the podium</b> when you are ready.</p>' : ''}
+      ${a.phase !== 'teams' ? '' : '<p class="note">The timer does not stop the race: when time is up, teams keep going until you stop it.</p>'}`; }
     return end;
   }
   // The results card is built off-screen and swapped in only when it changed (buttons keep working, nothing jumps)
@@ -324,13 +395,14 @@ export function liveConsole({ cls, token, onBack }) {
       if (c === 'bshuffle') { a.seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), a.teams, a.seed); a.who = whoOf(a.teams); publish(true); return draw(); }
       if (c === 'bgo') { a.phase = 'run'; a.from = after; a.endsAt = Date.now() + a.minutes * 60000; fold(); publish(true); return draw(); }
       if (c === 'badd') { const r = LV.addArrivals(st.teams, a.teams, here().map(m => m.user_id), a.solo); st.teams = r.teams; a.teams = r.n; a.who = whoOf(a.teams); fold(); publish(true); return draw(); }
-      if (c === 'bplus') { a.endsAt += 120000; publish(true); return draw(); }
+      if (c === 'bplus') { a.endsAt = Math.max(a.endsAt || 0, Date.now()) + 120000; publish(true); return draw(); }
       if (c === 'bstop') { a.phase = 'end'; a.endsAt = null; a.cutoff = after; fold(); publish(true); return draw(); }
     }));
   }
   function confirm2(btn, label, fn) { let armed = false; btn.onclick = () => { if (armed) return fn(); armed = true; const t = btn.textContent; btn.textContent = label; setTimeout(() => { armed = false; btn.textContent = t; }, 3000); }; }
   function stop() { clearInterval(loop); loop = null; }
 
+  if (DEMO) window.__console = { st: () => st, publish };   // lets the automated tests move the clock (demo mode only)
   view('<div class="narrow"><p class="note">Starting the live lesson…</p></div>');
   resumeOrStart().then(() => { draw(); loop = setInterval(tick, T_TICK); setInterval(() => tickTimers($('#lvprev') || document.body), 500); })
     .catch(e => view(`<div class="narrow"><p>${esc(errText(e))}</p><button id="b2">Back</button></div>`) && ($('#b2').onclick = onBack));

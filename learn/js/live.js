@@ -3,13 +3,13 @@
 // the same activities from that state. Everything here is deterministic (seeded), so the console can rebuild a lesson
 // from its events after a reload, and every team or student gets the same question on every device.
 // Tested in tests/live.test.mjs.
-import { CONTENT, TRAPS } from './content.js?v=9b65a8ea';
-import { SCENARIOS } from './u1s.js?v=9b65a8ea';
-import { SCENARIOS2 } from './u2s.js?v=9b65a8ea';
-import { genPed, PED_VOCAB } from './u26.js?v=9b65a8ea';
-import { PED_SHAPES } from './peddia.js?v=9b65a8ea';
-import { orderScore } from './bands.js?v=9b65a8ea';
-import { markNumber, markShort } from './engine.js?v=9b65a8ea';
+import { CONTENT, TRAPS } from './content.js?v=0efe58d1';
+import { SCENARIOS } from './u1s.js?v=0efe58d1';
+import { SCENARIOS2 } from './u2s.js?v=0efe58d1';
+import { genPed, PED_VOCAB } from './u26.js?v=0efe58d1';
+import { PED_SHAPES } from './peddia.js?v=0efe58d1';
+import { orderScore } from './bands.js?v=0efe58d1';
+import { markNumber, markShort } from './engine.js?v=0efe58d1';
 
 // ---------- seeds ----------
 export function seedOf(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
@@ -154,11 +154,11 @@ export function foldPeer(q, events) {
 // ---------- breakout: Night Market Elasticity Escape (2.6) ----------
 export const TEAM_NAMES = [['🦁', 'Lions'], ['🐉', 'Dragons'], ['🐯', 'Tigers'], ['🦅', 'Eagles'], ['🐬', 'Dolphins'], ['🐼', 'Pandas']];
 export const STATIONS = [
-  { id: 'words', icon: '🍜', stall: 'Phở stall', task: 'Match each key word to its meaning.' },
-  { id: 'calc', icon: '🧋', stall: 'Bubble tea stall', task: 'Calculate the price elasticity of demand.' },
-  { id: 'curve', icon: '📈', stall: 'Fruit stall', task: 'Which demand curve fits the story?' },
-  { id: 'revenue', icon: '💰', stall: 'Cash desk', task: 'What happens to total revenue?' },
-  { id: 'order', icon: '🛵', stall: 'Delivery stall', task: 'Order the goods from most inelastic to most elastic demand.' }
+  { id: 'words', icon: '🍜', stall: 'Phở stall', task: 'Match each key word to its meaning.', c: '#e5484d' },
+  { id: 'calc', icon: '🧋', stall: 'Bubble tea stall', task: 'Calculate the price elasticity of demand.', c: '#8e4ec6' },
+  { id: 'curve', icon: '🥭', stall: 'Fruit stall', task: 'Which demand curve fits the story?', c: '#f76b15' },
+  { id: 'revenue', icon: '💰', stall: 'Cash desk', task: 'What happens to total revenue?', c: '#2b9a66' },
+  { id: 'order', icon: '🛵', stall: 'Delivery stall', task: 'Order the goods from most inelastic to most elastic demand.', c: '#0090ff' }
 ];
 export const FEES = { solve: 10, wrong: 2, hint: 3, floor: 2, vaultWrong: 2, rank: [15, 10, 5] };
 const CURVE_STORIES = [
@@ -268,7 +268,10 @@ export function addArrivals(teams, nTeams, uids, solo) {
   return { teams: out, n };
 }
 /** A lane's icon and name: the team, or in solo the student's first name */
-export const laneLabel = (a, t) => (a.solo ? ['🏃', ((a.who || {})[t] || [])[0] || 'Student'] : TEAM_NAMES[t]);
+export const AVATARS = ['🐱', '🐶', '🦊', '🐸', '🐵', '🐰', '🐨', '🐷', '🐮', '🐔', '🦄', '🐙', '🐢', '🦉', '🐹', '🐧', '🦋', '🐞'];
+export const laneLabel = (a, t) => (a.solo ? [AVATARS[t % AVATARS.length], ((a.who || {})[t] || [])[0] || 'Student'] : TEAM_NAMES[t]);
+/** Final standings for the podium: lanes in race order with name, icon and points */
+export const standings = (a) => raceOrder(a).map(t => { const [icon, name] = laneLabel(a, t), p = (a.prog || {})[t] || {}; return { t, icon, name, pts: p.score || 0, done: !!p.done, stage: p.stage || 0 }; });
 /** Lanes in race order: escaped first (by place), then furthest stall, then points */
 export const raceOrder = (a) => Array.from({ length: a.teams }, (_, t) => t).sort((x, y) => {
   const p = (a.prog || {})[x] || {}, q = (a.prog || {})[y] || {};
