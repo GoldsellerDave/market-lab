@@ -54,9 +54,11 @@ with sync_playwright() as pw:
         P.wait_for_selector('.lv-opt.right'); ok('67% right' in P.inner_text('#pv'), f'quiz q{qn + 1}: projector bars ({P.inner_text("#pv")[:80]})')
         ok('[object' not in P.inner_text('#pv'), 'quiz: the wrong-answer note is readable')
         if qn == 0: shot(P, 'projector-quiz'); shot(S[1], 'student-quiz')
-        T.click('[data-c="board"]'); P.wait_for_selector('.lv-board li'); ok(P.locator('.lv-board li').count() == 3, 'quiz: leaderboard of 3')
+        T.click('[data-c="board"]'); P.wait_for_selector('.nm-board li'); ok(P.locator('.nm-board li').count() == 3, 'quiz: leaderboard of 3')
+        S[0].wait_for_selector('.nm-board li'); ok('🥇' in S[0].inner_text('.nm-board'), 'quiz: students see the animated leaderboard')
+        if qn == 0: P.wait_for_timeout(1500); shot(P, 'projector-board')
         if qn == 0: T.click('[data-c="next"]')
-    ok(P.locator('.lv-board li').first.inner_text().find('Tony') < 0, 'quiz: wrong answers score no points')
+    ok(P.locator('.nm-board li').first.inner_text().find('Tony') < 0, 'quiz: wrong answers score no points')
     endact()
     # ---- poll
     start('poll'); wait_students('.lv-opt[data-k]')
@@ -98,7 +100,8 @@ with sync_playwright() as pw:
     ok('check' in T.inner_text('#res'), 'peer: big gap between peer and keyword marks flagged'); endact()
     # ---- breakout
     start('breakout', lambda: T.select_option('#bt', '2'))
-    for p in S: p.wait_for_selector('.lv-teambar')
+    for p in S: p.wait_for_selector('.nm-teambar')
+    ok(P.locator('#psnd').count() == 1 and P.locator('.nm-lanterns').count() == 1, 'night market: projector has lanterns and a sound button')
     shot(S[0], 'student-teams'); T.click('[data-c="bgo"]')
     def team_of(p): return p.evaluate('window.__live.st.teams[window.__live.me]')
     lead = {}
@@ -109,7 +112,7 @@ with sync_playwright() as pw:
           if (g.stage >= LV.STATIONS.length) return { vault: true, code: LV.vaultCode(a.seed, t) };
           const q = LV.stationQ(g.stage, LV.stationSeed(a.seed, t, g.stage)); return { stage: g.stage, q }; }""")
         if info.get('vault'):
-            p.fill('#vc', p.inner_text('.lv-digits').replace(' ', '')); p.click('#vs'); return 'vault'
+            p.fill('#vc', ''.join(p.locator('.nm-code span.on').all_inner_texts())); p.click('#vs'); return 'vault'
         q = info['q']
         if q['id'] == 'words':
             for w in q['words']:
@@ -131,26 +134,38 @@ with sync_playwright() as pw:
         for t, p in sorted(lead.items()):
             p.wait_for_function(f"(window.__live.st.act.prog||{{}})[{t}] ? (window.__live.st.act.prog[{t}].stage >= {step} || window.__live.st.act.prog[{t}].done) : {step} === 0", timeout=12000)
             if p.evaluate(f'!!(window.__live.st.act.prog[{t}]||{{}}).done'): continue
-            r = solve_stall(p)
             if step == 1 and t == 0: shot(p, 'student-breakout')
+            r = solve_stall(p)
+            if r != 'vault':
+                closed = p.evaluate("!document.querySelector('.nm-stamp') || !document.querySelector('#nmstall #bs, #nmstall [data-up], #nmstall .choice, #bh')")
+                ok(closed, f'breakout: after a right answer the stall closes (no Check, arrows or hint) [{t}:{step}]')
+                if step == 4 and t == 0 and p.locator('.nm-stamp').count(): shot(p, 'student-solved')
     P.wait_for_function("document.querySelector('#pv').innerText.includes('🥇')", timeout=15000); ok(True, 'breakout: a team escaped first (projector)')
     T.wait_for_function("window.document.querySelector('#ctl') && !document.querySelector('[data-c=bstop]')", timeout=15000); ok(True, 'breakout: ends when every team is out')
-    shot(P, 'projector-breakout')
+    P.wait_for_selector('.pod .p1 .pod-who', timeout=9000); ok(P.locator('.pod-col.p1, .pod-col.p2').count() == 2, 'breakout: podium on the projector at the end')
+    P.wait_for_timeout(5200); shot(P, 'projector-podium')
     for p in lead.values(): p.wait_for_selector('text=You opened the cash box')
     ok('escaped (1)' in T.inner_text('#res') and 'escaped (2)' in T.inner_text('#res'), 'breakout: teacher table shows places')
     sc = T.locator('#res td.num').all_inner_texts(); ok(len(sc) >= 6, 'breakout: scores listed')
     # ---- solo breakout: every student races alone with their own numbers
     endact(); start('breakout', lambda: T.select_option('#bt', 's'))
-    for p in S: p.wait_for_selector('text=Solo race')
+    for p in S: p.wait_for_selector('text=You race on your own')
     ok('solo race, 3 students' in T.inner_text('#ctl') and 'New teams' not in T.inner_text('#ctl'), 'solo: one lane per student')
     lanes = {team_of(p) for p in S}; ok(lanes == {0, 1, 2}, f'solo: three lanes ({lanes})')
     T.click('[data-c="bgo"]')
     # nothing on screen moves while nobody does anything (timers aside): no redraw on every publish
     WATCH = """(sel) => { window.__m = 0; new MutationObserver(ms => ms.forEach(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (!(el && el.closest('[data-ends],[data-left]'))) window.__m++; })).observe(document.querySelector(sel), { childList: true, subtree: true, characterData: true }); }"""
-    S[0].wait_for_selector('.lv-track.small'); T.wait_for_timeout(2500)
+    S[0].wait_for_selector('.nm-path'); T.wait_for_timeout(4000)
     for p_, sel in ((T, '#app'), (P, '#pv'), (S[0], '#app')): p_.evaluate(WATCH, sel)
     T.wait_for_timeout(9000)
     ok(all(p_.evaluate('window.__m') == 0 for p_ in (T, P, S[0])), f"steady screens while idle: {[p_.evaluate('window.__m') for p_ in (T, P, S[0])]}")
+    # the timer does not end the race: past the end time teams keep going, with a time's-up banner
+    T.evaluate("(() => { const c = window.__console, a = c.st().act; a.endsAt = Date.now() - 2000; c.publish(true); })()")
+    S[0].wait_for_selector('#nmover:not([hidden])', timeout=9000); T.wait_for_timeout(3200)
+    ok(S[0].evaluate('window.__live.st.act.phase') == 'run' and T.locator('[data-c="bstop"]').count() == 1, 'timer: the race carries on after the time is up')
+    ok('⏰ +' in S[0].inner_text('.lv-timer') and 'Time is up' in P.inner_text('#pv') and 'Time is up' in T.inner_text('#ctl'), 'timer: overtime shown to students, projector and teacher')
+    shot(P, 'projector-overtime')
+    T.click('[data-c="bplus"]'); S[0].wait_for_selector('#nmover[hidden]', state='attached', timeout=9000); ok('⏰' not in S[0].inner_text('.lv-timer'), 'timer: +2 minutes after time is up restarts the clock')
     lead = {team_of(p): p for p in S}
     for step in range(6):
         for t, p in sorted(lead.items()):
@@ -158,7 +173,8 @@ with sync_playwright() as pw:
             except Exception: print('DEBUG', step, t, p.evaluate('JSON.stringify(window.__live.st.act.prog)'), p.inner_text('main')[:400]); raise
             if p.evaluate(f'!!(window.__live.st.act.prog[{t}]||{{}}).done'): continue
             solve_stall(p)
-    P.wait_for_function("document.querySelector('#pv').innerText.includes('3 of 3 have escaped')", timeout=15000)
+    P.wait_for_function("document.querySelector('#pv').innerText.includes('3 of 3 students opened the cash box')", timeout=15000)
+    for p in S: p.wait_for_selector('.nm-medal')
     names = P.inner_text('#pv'); ok(all(n in names for n in ('An', 'Tony', 'Mia')), 'solo: projector lanes show first names'); shot(P, 'projector-solo')
     ok('Student' in T.inner_text('#res') and 'escaped (1)' in T.inner_text('#res'), 'solo: teacher table by student')
     # ---- resume: reload the console mid-lesson

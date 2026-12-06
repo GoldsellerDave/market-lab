@@ -35,7 +35,21 @@ const SOUNDS = {
   win:   [[392, 0, 0.12, "square", 0.06], [523, 0.12, 0.12, "square", 0.06], [659, 0.24, 0.12, "square", 0.06], [784, 0.36, 0.14, "square", 0.07],
           [659, 0.52, 0.1, "square", 0.06], [784, 0.62, 0.4, "square", 0.08], [1047, 0.62, 0.4, "sine", 0.1]],
   coins: COINS,
-  arcade: ARCADE
+  arcade: ARCADE,
+  // Live lessons and the night-market breakout
+  coin:    [[1319, 0, .06, "square", .05], [1760, .05, .14, "square", .05]],
+  tick:    [[1900, 0, .03, "square", .035]],
+  beep:    [[660, 0, .16, "sine", .16]],
+  go:      [[1320, 0, .45, "square", .06], [660, 0, .45, "sine", .14], ["noise", 0, .25, .05, 3000]],
+  whoosh:  [["noise", 0, .12, .025, 900], ["noise", .08, .14, .035, 2200], ["noise", .18, .14, .02, 4000]],
+  unlock:  [[1200, 0, .03, "square", .07], [1600, .07, .03, "square", .07], [st(12), .18, .12, "sine", .14], [st(16), .28, .12, "sine", .14], [st(19), .38, .12, "sine", .14], [st(24), .48, .4, "sine", .16]],
+  horn:    [[220, 0, .55, "sawtooth", .07], [277, 0, .55, "sawtooth", .05], [220, .65, .8, "sawtooth", .07], [330, .65, .8, "sawtooth", .05]],
+  gong:    [[98, 0, 2.2, "sine", .3], [196, 0, 1.6, "sine", .14], [293, 0, 1.1, "triangle", .06], [415, .01, .8, "sine", .05], ["noise", 0, .4, .04, 1500]],
+  drum:    Array.from({ length: 26 }, (_, i) => ["noise", i * .065, .05, .025 + i * .0025, 700]),
+  boom:    [[90, 0, .5, "sine", .3], ["noise", 0, .35, .08, 200], ...Array.from({ length: 6 }, (_, i) => ["noise", .25 + i * .07 + Math.random() * .04, .03, .04, 5000])],
+  podium:  [...[[0, 0], [4, .15], [7, .3], [12, .45], [16, .65]].map(([k, s]) => [st(k + 7), s, .55, "triangle", .1]),
+            ...[[0, 0], [4, .15], [7, .3], [12, .45], [16, .65]].map(([k, s]) => [st(k - 5), s, .55, "sine", .06]),
+            ...Array.from({ length: 8 }, (_, i) => ["noise", .65 + i * .09, .08, .05, 6000])]
 };
 export function play(name) {
   if (!soundOn() || !SOUNDS[name]) return;

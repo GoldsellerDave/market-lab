@@ -138,5 +138,5 @@ test('solo breakout: one lane per student, late arrivals get a lane or join the 
   const P = LV.foldBreakout(act, E, u => t[u]);
   assert.equal(P[t.b].stage, 1); assert.equal(P[t.a].stage, 0);
   act.prog = P; assert.equal(LV.raceOrder(act)[0], t.b, 'furthest first');
-  assert.deepEqual(LV.laneLabel(act, 1), ['🏃', 'Bo']); assert.deepEqual(LV.laneLabel({ solo: false }, 1), LV.TEAM_NAMES[1]);
+  assert.deepEqual(LV.laneLabel(act, 1), [LV.AVATARS[1], 'Bo']); assert.deepEqual(LV.laneLabel({ solo: false }, 1), LV.TEAM_NAMES[1]);
 });
