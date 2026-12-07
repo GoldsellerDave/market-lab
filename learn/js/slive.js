@@ -1,14 +1,14 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=0efe58d1';
-import { $, $$, esc, view, toast } from './ui.js?v=0efe58d1';
-import * as LV from './live.js?v=0efe58d1';
-import * as L from './log.js?v=0efe58d1';
-import { kcFor } from './kcmap.js?v=0efe58d1';
-import { markShort } from './engine.js?v=0efe58d1';
-import * as FX from './fx.js?v=0efe58d1';
-import { play } from './sound.js?v=0efe58d1';
+import { rpc, errText, token, DEMO } from './api.js?v=3c123bfc';
+import { $, $$, esc, view, toast } from './ui.js?v=3c123bfc';
+import * as LV from './live.js?v=3c123bfc';
+import * as L from './log.js?v=3c123bfc';
+import { kcFor } from './kcmap.js?v=3c123bfc';
+import { markShort } from './engine.js?v=3c123bfc';
+import * as FX from './fx.js?v=3c123bfc';
+import { play } from './sound.js?v=3c123bfc';
 
 const LETTERS = 'ABCDEF';
 const MEDAL = ['🥇', '🥈', '🥉'];
@@ -72,7 +72,7 @@ export function liveStudent({ code, band, onLeave }) {
   function sig(x) {
     const a = x && x.act; if (!a) return '';
     const t = x.teams && x.teams[me];
-    return [a.phase, a.i, a.reveal, a.show, a.show ? JSON.stringify(a.res) : '', JSON.stringify(a.board || ''), a.endsAt, a.pick, a.thinkEnds, a.spot, t, a.prog && t != null ? JSON.stringify(a.prog[t]) : '', a.assign ? !!a.assign[me] : '', a.back ? JSON.stringify(a.back[me] || null) : ''].join('|');
+    return [a.phase, a.i, a.reveal, a.show, a.show ? JSON.stringify(a.res) : '', JSON.stringify(a.board || ''), a.endsAt, a.pick, a.thinkEnds, a.spot, t, a.prog && t != null ? JSON.stringify(a.prog[t]) : '', a.assign ? !!a.assign[me] : '', a.back ? JSON.stringify(a.back[me] || null) : '', a.phase === 'teams' ? JSON.stringify([a.who, a.moved && a.moved[me]]) : ''].join('|');
   }
   // The breakout's timer is soft: at 0 it counts the extra time and the race carries on until the teacher stops it
   function tickTimers() {
@@ -193,6 +193,7 @@ export function liveStudent({ code, band, onLeave }) {
   }
   // ---------- breakout: the night market ----------
   function breakout(a, el) {
+    if (a.choose && a.phase === 'teams') return chooseTeam(a, el);
     const t = st.teams[me];
     if (t == null) { el.innerHTML = '<div class="nm-intro"><div class="nm-bigicon">🏮</div><h2>You are not in a team yet</h2><p>Ask your teacher to add you (they can add new arrivals).</p></div>'; return; }
     const [ic, nm] = LV.laneLabel(a, t), p = (a.prog || {})[t] || { stage: 0, digits: [], score: 0, hints: [] }, mates = a.solo ? '' : ((a.who || {})[t] || []).join(', ');
@@ -289,6 +290,23 @@ export function liveStudent({ code, band, onLeave }) {
       $('#bs').onclick = () => submit(o.slice());
     }
     const bh = $('#bh'); if (bh) bh.onclick = async () => { my[key].hint = true; sfx('flip'); breakout(a, el); await send('bo-hint', i, {}); logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, kc: q.kc, outcome: 'hint', help: ['hint'] }); };
+  }
+  // "Students choose": a card per team; tap your group's team (you can change until the race starts, unless the teacher
+  // has moved you)
+  function chooseTeam(a, el) {
+    const my = loc(), byTeacher = a.moved && me in a.moved;
+    const mine = !byTeacher && my.pick && Date.now() - my.pick.at < 6000 ? my.pick.t : st.teams[me];
+    const who = a.who || {};
+    el.innerHTML = `<div class="nm-intro"><div class="nm-bigicon">🔐</div><h2>${mine == null ? 'Choose your team' : `You're in Team ${esc(LV.TEAM_NAMES[mine][1])}`}</h2>
+      <p>${byTeacher ? (mine == null ? 'Your teacher will put you in a team.' : 'Your teacher put you in this team.') : mine == null ? 'Sit with your group, then tap your group\'s team.' : 'You can change until the race starts.'}</p></div>
+      <div class="nm-teams">${Array.from({ length: a.teams }, (_, t) => { const [ic, nm] = LV.TEAM_NAMES[t], m = (who[t] || []);
+        return `<button class="nm-tcard ${t === mine ? 'sel' : ''}" data-team="${t}" ${byTeacher ? 'disabled' : ''}><span class="nm-tic">${ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || 'Nobody yet'}</span>${t === mine ? '<em>✔ Your team</em>' : ''}</button>`; }).join('')}</div>
+      <p class="nm-wait">Waiting for the start<span class="dots"></span></p>`;
+    $$('[data-team]', el).forEach(b => (b.onclick = async () => {
+      const t = +b.dataset.team; if (t === mine) return;
+      my.pick = { t, at: Date.now() }; sfx('coin'); chooseTeam(a, el);
+      if (!(await send('bo-team', t, { t }))) { my.pick = null; chooseTeam(a, el); }
+    }));
   }
   const LVdigit = (a, t, i) => LV.vaultCode(a.seed, t)[i];
 
