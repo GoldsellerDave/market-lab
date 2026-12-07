@@ -1,8 +1,8 @@
 // The unit mission: six steps per unit, shared by the student app and the teacher dashboard.
-import { ACTIVITIES } from './units.js?v=0efe58d1';
-import { CONTENT } from './content.js?v=0efe58d1';
-import * as E from './engine.js?v=0efe58d1';
-import { SCEN_BY_UNIT, scenAct } from './u1s.js?v=0efe58d1';
+import { ACTIVITIES } from './units.js?v=3c123bfc';
+import { CONTENT } from './content.js?v=3c123bfc';
+import * as E from './engine.js?v=3c123bfc';
+import { SCEN_BY_UNIT, scenAct } from './u1s.js?v=3c123bfc';
 export const CHECK_PASS = 0.7, CHECK_N = 12;
 export const BADGE = { '1.1': 'Scarcity scout', '1.2': 'Factor finder', '1.3': 'Choice champion', '1.4': 'Curve master', '2.1': 'Market mover', '2.2': 'Demand detective', '2.3': 'Supply star', '2.4': 'Market maker', '2.5': 'Shift spotter', '2.6': 'Elasticity expert' };
 /** Checkpoint length: 4 questions per level, or fewer if the unit has fewer */

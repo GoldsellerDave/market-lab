@@ -598,3 +598,17 @@ body:has(.lv-stu.nm),body.present:has(.nm){background:#0b0820}
 @keyframes nmzoom{from{opacity:0;transform:scale(2.2)}to{opacity:1;transform:scale(1)}}
 @keyframes nmshake{0%,100%{transform:none}20%{transform:translateX(-10px) rotate(-1deg)}40%{transform:translateX(9px) rotate(1deg)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
 @media (prefers-reduced-motion:reduce){.nm *,.nm-banner,.nm-count span,.nm-float{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important}}
+/* breakout: team cards (students choose; projector while teams form) and the teacher's drag-and-drop board */
+.nm-teams{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:10px 0}
+.nm-tcard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border-radius:16px;background:rgba(255,255,255,.06);border:2px solid rgba(255,211,107,.3);color:var(--ink);font-weight:400;text-align:center;min-height:120px}
+.nm-tcard b{font:800 1.15rem var(--font-display);color:#ffd36b}.nm-tic{font-size:2.4rem;line-height:1.1}.nm-tmem{font-size:.85rem;color:var(--muted)}
+.nm-tcard em{font-style:normal;font-weight:800;color:#ffd36b}
+button.nm-tcard:not(:disabled):hover{border-color:#ffd36b}
+.nm-tcard.sel{border-color:#4ade80;background:rgba(74,222,128,.14);box-shadow:0 0 18px rgba(74,222,128,.35)}.nm-tcard.sel em{color:#4ade80}
+.lv-present .nm-teams{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.lv-present .nm-tcard{min-height:190px;padding:20px}.lv-present .nm-tic{font-size:3.6rem}.lv-present .nm-tcard b{font-size:1.6rem}.lv-present .nm-tmem{font-size:1.15rem}.lv-present .nm-tcard em{font-size:1.6rem}
+.tb-cols{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:14px}
+.tb-col{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;min-height:90px;padding:8px;border-radius:12px;border:2px dashed var(--line);background:var(--paper);cursor:pointer}
+.tb-col.over{border-color:var(--teal);background:var(--mint)}
+.tb-head{flex-basis:100%;display:flex;justify-content:space-between;font-weight:800;color:var(--title)}.tb-head em{font-style:normal;color:var(--muted)}
+.tb-chip{min-height:34px;padding:4px 10px;font-size:.88rem;font-weight:600;border-radius:999px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);cursor:grab}
+.tb-chip.sel{border-color:var(--teal);background:var(--teal);color:#fff}.tb-chip.away{opacity:.5}

@@ -2,13 +2,13 @@
 // The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
 // publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
 // A reload rebuilds everything from the session's events (resume).
-import { rpc, errText, DEMO } from './api.js?v=0efe58d1';
-import { $, $$, esc, view, toast, busy } from './ui.js?v=0efe58d1';
-import * as LV from './live.js?v=0efe58d1';
-import { UNITS } from './units.js?v=0efe58d1';
-import { CONTENT } from './content.js?v=0efe58d1';
-import * as FX from './fx.js?v=0efe58d1';
-import * as SND from './sound.js?v=0efe58d1';
+import { rpc, errText, DEMO } from './api.js?v=3c123bfc';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=3c123bfc';
+import * as LV from './live.js?v=3c123bfc';
+import { UNITS } from './units.js?v=3c123bfc';
+import { CONTENT } from './content.js?v=3c123bfc';
+import * as FX from './fx.js?v=3c123bfc';
+import * as SND from './sound.js?v=3c123bfc';
 
 const T_TICK = 1500;
 const PRESENT_S = 40;   // seen in the last 40 s = here
@@ -82,6 +82,13 @@ function breakoutBoard(a, head, now) {
       note: `${out} of ${a.teams} ${a.solo ? 'students' : 'teams'} opened the cash box` })}</div>`;
   }
   const lanes = a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t);
+  if (a.phase === 'teams' && !a.solo) {
+    const who = a.who || {}, none = (a.waiting || 0);
+    return `<div class="nm">${head}${FX.lanterns()}<h2 class="nm-title">🔐 Night Market Escape</h2>
+      <p class="nm-sub">${a.choose ? 'Sit with your group, then tap your group\'s team on your device.' : 'Find your team. The race starts soon!'}${a.choose && none ? ` · ${none} still to choose` : ''}</p>
+      <div class="nm-teams">${lanes.map(t => { const [ic, nm] = LV.TEAM_NAMES[t], m = who[t] || [];
+        return `<div class="nm-tcard" data-fk="T${t}"><span class="nm-tic">${ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || '…'}</span><em>${m.length}</em></div>`; }).join('')}</div></div>`;
+  }
   const over = a.phase === 'run' && a.endsAt && now > a.endsAt;
   const booths = [...S, { icon: '🔐', stall: 'Cash box', c: '#c9a227' }];
   const lane = t => {
@@ -212,7 +219,9 @@ export function liveConsole({ cls, token, onBack }) {
       const r = LV.foldPeer(LV.peerQuestion(a.qid), ev); a.res = { answers: Object.keys(r.ans).length, marked: Object.keys(r.marks).length };
       if (a.phase === 'back') a.back = Object.fromEntries(Object.entries(r.marks).map(([au, m]) => [au, { marks: m.marks, ticks: m.ticks, comment: m.comment }]));
     } else if (a.kind === 'breakout') {
-      const prog = LV.foldBreakout(a, ev, uid => st.teams[uid]);
+      // "Students choose": while teams form, each student's card tap (with the teacher's moves on top) sets the teams
+      if (a.choose && a.phase === 'teams') { st.teams = LV.chosenTeams(ev, a.teams, a.moved); a.who = whoOf(a.teams); a.waiting = here().filter(m => !(m.user_id in st.teams)).length; }
+      const prog = LV.foldBreakout(a, ev, (uid, id) => LV.teamAt(a, st.teams, uid, id));
       a.prog = Object.fromEntries(Object.entries(prog).map(([t, p]) => [t, { stage: p.stage, digits: p.digits, score: p.score, hints: p.hints, done: !!p.done, rank: p.rank || null, wrong: p.wrong }]));
       const allOut = Object.values(prog).every(p => p.done);
       // The timer does not end the race: when time is up, teams keep going until the teacher stops it (or all escape)
@@ -299,10 +308,12 @@ export function liveConsole({ cls, token, onBack }) {
       ask: `<label>Question to ask (optional, shown on the projector)<br><input id="ap" maxlength="160" placeholder="e.g. Why is demand for one brand of bubble tea elastic?"></label>`,
       chain: `<label>Chain<br><select id="cc">${LV.CHAINS.map(c => `<option value="${esc(c.id)}">${esc(c.unit)} · ${esc(c.title.slice(0, 70))}</option>`).join('')}</select></label>`,
       peer: `<label>Paper 2 question<br><select id="pq2">${units('P2').flatMap(u => CONTENT[u.id].P2.map(q => `<option value="${q.id}" ${q.id === 'p26-analyse' ? 'selected' : ''}>${u.id} · ${q.marks} marks · ${esc(q.q.slice(0, 60))}</option>`)).join('')}</select></label>`,
-      breakout: `<label>Teams<br><select id="bt"><option value="s">Solo: everyone races alone</option>${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === Math.min(6, Math.max(2, Math.ceil(here().length / 4))) ? 'selected' : ''}>${n} teams</option>`).join('')}</select></label>
-        <label>Minutes<br><select id="bm"><option>15</option><option selected>20</option><option>25</option></select></label><p class="note">Teams mix English levels. Each student uses their own device; any team member can answer for the team.</p>`
+      breakout: `<label>Teams made by<br><select id="bmode"><option value="choose">Students choose (e.g. one team per desk group)</option><option value="auto">The app (mixed English levels)</option></select></label>
+        <label>Teams<br><select id="bt"><option value="s">Solo: everyone races alone</option>${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === Math.min(6, Math.max(2, Math.ceil(here().length / 4))) ? 'selected' : ''}>${n} teams</option>`).join('')}</select></label>
+        <label>Minutes<br><select id="bm"><option>15</option><option selected>20</option><option>25</option></select></label><p class="note">Each student uses their own device; any team member can answer for the team. You can move students between teams by dragging their names.</p>`
     }[k];
     box.innerHTML = `<div class="lv-form"><h3>${LV.KINDS[k].icon} ${esc(LV.KINDS[k].name)}</h3>${form}<button id="go">Start</button></div>`;
+    if (k === 'breakout') { const sync = () => { $('#bmode').closest('label').hidden = $('#bt').value === 's'; }; $('#bt').onchange = sync; sync(); }
     if (k === 'poll') $('#pp').onchange = e => { $('#pcust').hidden = e.target.value !== 'c'; };
     $('#go').onclick = () => {
       if (k === 'quiz') { const seed = Date.now(); newAct('quiz', { unit: $('#cu').value, qids: LV.quizPick($('#cu').value, +$('#cn').value, seed), secs: +$('#cs').value, i: 0, phase: 'ready', windows: [] }); }
@@ -313,10 +324,10 @@ export function liveConsole({ cls, token, onBack }) {
       if (k === 'chain') newAct('chain', { chainId: $('#cc').value, reveal: false });
       if (k === 'peer') newAct('peer', { qid: $('#pq2').value, phase: 'write' });
       if (k === 'breakout') {
-        const solo = $('#bt').value === 's', n = solo ? here().length : +$('#bt').value, seed = Math.floor(Math.random() * 1e9);
-        if (!here().length || here().length < n) return toast(solo ? 'Nobody is here yet.' : `${n} teams need at least ${n} students here.`);
-        st.teams = solo ? LV.soloTeams(here(), seed) : LV.makeTeams(here(), n, seed);
-        newAct('breakout', { seed, teams: n, solo, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
+        const solo = $('#bt').value === 's', choose = !solo && $('#bmode').value === 'choose', n = solo ? here().length : +$('#bt').value, seed = Math.floor(Math.random() * 1e9);
+        if (!here().length || (!choose && here().length < n)) return toast(solo ? 'Nobody is here yet.' : `${n} teams need at least ${n} students here.`);
+        st.teams = solo ? LV.soloTeams(here(), seed) : choose ? {} : LV.makeTeams(here(), n, seed);
+        newAct('breakout', { seed, teams: n, solo, choose, moved: {}, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
       }
     };
   }
@@ -339,7 +350,7 @@ export function liveConsole({ cls, token, onBack }) {
     if (a.kind === 'peer') return `<h3>🤝 Peer marking</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'write' ? '<button data-c="swap">Swap answers for marking</button>' : a.phase === 'mark' ? '<button data-c="return">Return the marks</button>' : ''}${end}</div>
       <p class="note">Nobody marks their own answer. Names are hidden from the marker.</p>`;
     if (a.kind === 'breakout') { const late = here().filter(m => !(m.user_id in st.teams)).length;
-      return `<h3>🔐 Breakout · ${a.solo ? `solo race, ${a.teams} students` : `${a.teams} teams`}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? `<button data-c="bgo">Start the race</button>${a.solo ? '' : '<button class="alt" data-c="bshuffle">New teams</button>'}` : ''}
+      return `<h3>🔐 Breakout · ${a.solo ? `solo race, ${a.teams} students` : `${a.teams} teams`}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? `<button data-c="bgo">Start the race</button>${a.solo || a.choose ? '' : '<button class="alt" data-c="bshuffle">New teams</button>'}` : ''}
       ${late && a.phase !== 'end' ? `<button class="alt" data-c="badd">Add ${late} new arrival${late > 1 ? 's' : ''}</button>` : ''}
       ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show the podium</button>' : ''}${end}</div>
       ${a.phase === 'run' && a.endsAt && Date.now() > a.endsAt ? '<p class="note">⏰ Time is up. Teams can keep going: press <b>Stop and show the podium</b> when you are ready.</p>' : ''}
@@ -349,7 +360,8 @@ export function liveConsole({ cls, token, onBack }) {
   // The results card is built off-screen and swapped in only when it changed (buttons keep working, nothing jumps)
   function results() {
     const box = $('#res'); if (!box) return;
-    const tmp = document.createElement('div'); renderResults(tmp);
+    if (dragging) return;    // never swap the board out from under a drag
+    const tmp = document.createElement('div'); renderResults(tmp); bindBoard(tmp);
     if (box._h !== tmp.innerHTML) { box._h = tmp.innerHTML; box.replaceChildren(...tmp.childNodes); }
   }
   function renderResults(box) {
@@ -367,11 +379,40 @@ export function liveConsole({ cls, token, onBack }) {
         ${Object.entries(r.ans).map(([u, x]) => { const m = r.marks[u]; const off = m && Math.abs(m.marks - x.auto) >= 2;
           return `<tr><td>${esc(nameOf(u))}</td><td class="num">${m ? `${m.marks}/${q.marks}` : '–'}</td><td class="num">${x.auto}/${q.marks}${off ? ' <span class="chip gold">check</span>' : ''}</td><td>${esc(x.text.slice(0, 160))}</td></tr>`; }).join('')}</table></div>`; }
     else if (a.kind === 'breakout') {
-      box.innerHTML = `<h3>${a.solo ? 'Students' : 'Teams'}</h3><div class="scroll"><table class="grid"><tr><th>${a.solo ? 'Student' : 'Team'}</th>${a.solo ? '' : '<th>Members</th>'}<th>Stall</th><th class="num">Wrong tries</th><th class="num">Hints</th><th class="num">Points</th></tr>
+      box.innerHTML = (a.solo ? '' : teamBoard(a)) + `<h3>${a.solo ? 'Students' : 'Progress'}</h3><div class="scroll"><table class="grid"><tr><th>${a.solo ? 'Student' : 'Team'}</th>${a.solo ? '' : '<th>Members</th>'}<th>Stall</th><th class="num">Wrong tries</th><th class="num">Hints</th><th class="num">Points</th></tr>
         ${(a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t)).map(t => { const p = (a.prog || {})[t] || {}; const mem = Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u));
           return `<tr><td>${a.solo ? esc(mem[0] || '') : `${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}`}</td>${a.solo ? '' : `<td>${mem.map(esc).join(', ')}</td>`}<td>${p.done ? `escaped (${p.rank})` : p.stage >= LV.STATIONS.length ? 'cash box' : esc((LV.STATIONS[p.stage || 0] || {}).stall || '')}</td>
             <td class="num">${Object.values(p.wrong || {}).reduce((x, y) => x + y, 0)}</td><td class="num">${(p.hints || []).length}</td><td class="num">${p.score || 0}</td></tr>`; }).join('')}</table></div>`;
     } else box.innerHTML = '';
+  }
+  // ---------- moving students between teams: drag a name, or tap a name and then a team ----------
+  let selU = null, dragging = false;
+  function teamBoard(a) {
+    const live = here(), names = u => nameOf(u), byTeam = t => Object.keys(st.teams).filter(u => st.teams[u] === t).sort((x, y) => names(x).localeCompare(names(y)));
+    const none = a.phase === 'teams' ? live.map(m => m.user_id).filter(u => !(u in st.teams)) : [];
+    const chip = u => `<button class="tb-chip ${selU === u ? 'sel' : ''} ${live.some(m => m.user_id === u) ? '' : 'away'}" draggable="true" data-u="${esc(u)}" title="Drag to another team">${esc(names(u))}${a.moved && u in a.moved ? ' 📌' : ''}</button>`;
+    const col = (t, title, list) => `<div class="tb-col" data-team="${t}"><div class="tb-head">${title}<em>${list.length}</em></div>${list.map(chip).join('') || '<span class="note">Drop names here</span>'}</div>`;
+    return `<h3>Teams</h3><p class="note">${a.choose && a.phase === 'teams' ? 'Students tap their team on their device. ' : ''}Drag a name to another team, or tap a name and then a team. 📌 = moved by you${a.phase === 'run' ? ' (answers they already gave stay with their old team)' : ''}.</p>
+      <div class="tb-cols">${Array.from({ length: a.teams }, (_, t) => col(t, `${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}`, byTeam(t))).join('')}${a.phase === 'teams' && (a.choose || none.length) ? col(-1, 'Not in a team yet', none) : ''}</div>`;
+  }
+  function moveTo(u, t) {
+    const a = st.act; if (!a || a.kind !== 'breakout' || a.phase === 'end' || !u || st.teams[u] === t || (t < 0 && a.phase !== 'teams')) return;
+    if (a.phase === 'teams') { a.moved = { ...(a.moved || {}), [u]: t }; if (!a.choose) { if (t < 0) delete st.teams[u]; else st.teams[u] = t; } }
+    else { if (!(u in (a.base || {}))) (a.base ||= {})[u] = st.teams[u]; a.moves = [...(a.moves || []), { u, t, at: after }]; st.teams[u] = t; }
+    selU = null; fold(); a.who = whoOf(a.teams); publish(true); results();
+  }
+  function bindBoard(box) {
+    $$('.tb-chip', box).forEach(c => {
+      c.onclick = e => { e.stopPropagation(); selU = selU === c.dataset.u ? null : c.dataset.u; results(); };
+      c.ondragstart = e => { dragging = true; e.dataTransfer.setData('text/plain', c.dataset.u); e.dataTransfer.effectAllowed = 'move'; };
+      c.ondragend = () => { dragging = false; };
+    });
+    $$('.tb-col', box).forEach(col => {
+      col.ondragover = e => { e.preventDefault(); col.classList.add('over'); };
+      col.ondragleave = () => col.classList.remove('over');
+      col.ondrop = e => { e.preventDefault(); dragging = false; moveTo(e.dataTransfer.getData('text/plain'), +col.dataset.team); };
+      col.onclick = () => { if (selU) moveTo(selU, +col.dataset.team); };
+    });
   }
   function bind() {
     $$('.lv-kind').forEach(b => (b.onclick = () => { $$('.lv-kind').forEach(x => x.classList.toggle('sel', x === b)); config(b.dataset.k); }));
@@ -392,8 +433,10 @@ export function liveConsole({ cls, token, onBack }) {
         if (authors.length < 2) return toast('At least two answers are needed to swap.');
         const map = LV.assignPeers(authors, a.seed); a.assign = Object.fromEntries(Object.entries(map).map(([m, au]) => [m, { author: au, text: r.ans[au].text }])); a.phase = 'mark'; publish(true); return draw(); }
       if (c === 'return') { a.phase = 'back'; fold(); publish(true); return draw(); }
-      if (c === 'bshuffle') { a.seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), a.teams, a.seed); a.who = whoOf(a.teams); publish(true); return draw(); }
-      if (c === 'bgo') { a.phase = 'run'; a.from = after; a.endsAt = Date.now() + a.minutes * 60000; fold(); publish(true); return draw(); }
+      if (c === 'bshuffle') { a.moved = {}; a.seed = Math.floor(Math.random() * 1e9); st.teams = LV.makeTeams(here(), a.teams, a.seed); a.who = whoOf(a.teams); publish(true); return draw(); }
+      if (c === 'bgo') {
+        if (a.choose) { st.teams = LV.addArrivals(st.teams, a.teams, here().map(m => m.user_id), false).teams; a.who = whoOf(a.teams); a.waiting = 0; }
+        a.base = { ...st.teams }; a.moves = []; a.phase = 'run'; a.from = after; a.endsAt = Date.now() + a.minutes * 60000; fold(); publish(true); return draw(); }
       if (c === 'badd') { const r = LV.addArrivals(st.teams, a.teams, here().map(m => m.user_id), a.solo); st.teams = r.teams; a.teams = r.n; a.who = whoOf(a.teams); fold(); publish(true); return draw(); }
       if (c === 'bplus') { a.endsAt = Math.max(a.endsAt || 0, Date.now()) + 120000; publish(true); return draw(); }
       if (c === 'bstop') { a.phase = 'end'; a.endsAt = null; a.cutoff = after; fold(); publish(true); return draw(); }

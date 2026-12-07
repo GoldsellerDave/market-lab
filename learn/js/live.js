@@ -3,13 +3,13 @@
 // the same activities from that state. Everything here is deterministic (seeded), so the console can rebuild a lesson
 // from its events after a reload, and every team or student gets the same question on every device.
 // Tested in tests/live.test.mjs.
-import { CONTENT, TRAPS } from './content.js?v=0efe58d1';
-import { SCENARIOS } from './u1s.js?v=0efe58d1';
-import { SCENARIOS2 } from './u2s.js?v=0efe58d1';
-import { genPed, PED_VOCAB } from './u26.js?v=0efe58d1';
-import { PED_SHAPES } from './peddia.js?v=0efe58d1';
-import { orderScore } from './bands.js?v=0efe58d1';
-import { markNumber, markShort } from './engine.js?v=0efe58d1';
+import { CONTENT, TRAPS } from './content.js?v=3c123bfc';
+import { SCENARIOS } from './u1s.js?v=3c123bfc';
+import { SCENARIOS2 } from './u2s.js?v=3c123bfc';
+import { genPed, PED_VOCAB } from './u26.js?v=3c123bfc';
+import { PED_SHAPES } from './peddia.js?v=3c123bfc';
+import { orderScore } from './bands.js?v=3c123bfc';
+import { markNumber, markShort } from './engine.js?v=3c123bfc';
 
 // ---------- seeds ----------
 export function seedOf(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
@@ -214,7 +214,8 @@ export function checkStation(q, a) {
 /** The cash-box code: one digit per stall, per team */
 export const vaultCode = (actSeed, team) => STATIONS.map((_, i) => String(seedOf(`${actSeed}:${team}:digit:${i}`) % 10)).join('');
 /**
- * Every team's progress from the events, in event order. teamOf(uid) gives a student's team. Only answers to a team's
+ * Every team's progress from the events, in event order. teamOf(uid, eventId) gives a student's team when that event
+ * was sent (a student moved mid-race leaves their earlier answers with their old team). Only answers to a team's
  * current stall count; the first right one opens the next stall (and shows that stall's digit).
  */
 export function foldBreakout(act, events, teamOf) {
@@ -223,7 +224,7 @@ export function foldBreakout(act, events, teamOf) {
   let finished = 0;
   for (const e of events) {
     if (!['bo-answer', 'bo-hint', 'bo-vault'].includes(e.kind)) continue;
-    const t = teamOf(e.user_id); if (t == null || !teams[t]) continue;
+    const t = teamOf(e.user_id, e.id); if (t == null || !teams[t]) continue;
     const T = teams[t]; if (T.done) continue;
     const i = +e.item;
     if (e.kind === 'bo-hint') { if (i === T.stage && !T.hints.includes(i)) T.hints.push(i); continue; }
@@ -252,6 +253,22 @@ export function makeTeams(members, n, seed) {
   return out;
 }
 
+/**
+ * "Students choose" teams: each student's latest card tap (bo-team events) for teams 0..n-1, then the teacher's moves on
+ * top (a moved student stays where the teacher put them; -1 = taken out of every team).
+ */
+export function chosenTeams(events, n, moved = {}) {
+  const out = {};
+  for (const e of events) if (e.kind === 'bo-team') { const t = +(e.payload || {}).t; if (Number.isInteger(t) && t >= 0 && t < n) out[e.user_id] = t; }
+  for (const [u, t] of Object.entries(moved || {})) { if (t < 0) delete out[u]; else out[u] = t; }
+  return out;
+}
+/** A student's team when event `id` was sent: their team at the start (base), changed by the teacher's moves before it */
+export function teamAt(a, teams, u, id) {
+  let t = a.base && u in a.base ? a.base[u] : teams[u];
+  for (const m of a.moves || []) if (m.u === u && m.at < id) t = m.t;
+  return t;
+}
 /** Solo breakout: every student is their own lane (own numbers, own code), in a random order */
 export function soloTeams(members, seed) {
   return Object.fromEntries(shuffleSeeded(members.map(m => m.user_id).sort(), seedOf(seed)).map((u, i) => [u, i]));

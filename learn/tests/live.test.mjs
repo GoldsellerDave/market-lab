@@ -140,3 +140,17 @@ test('solo breakout: one lane per student, late arrivals get a lane or join the 
   act.prog = P; assert.equal(LV.raceOrder(act)[0], t.b, 'furthest first');
   assert.deepEqual(LV.laneLabel(act, 1), [LV.AVATARS[1], 'Bo']); assert.deepEqual(LV.laneLabel({ solo: false }, 1), LV.TEAM_NAMES[1]);
 });
+
+test('students choose teams; the teacher moves win; moves mid-race keep earlier answers with the old team', () => {
+  const ev = [{ kind: 'bo-team', user_id: 'a', payload: { t: 1 } }, { kind: 'bo-team', user_id: 'b', payload: { t: 0 } }, { kind: 'bo-team', user_id: 'a', payload: { t: 0 } },
+    { kind: 'bo-team', user_id: 'c', payload: { t: 7 } }, { kind: 'bo-answer', user_id: 'b', payload: { t: 1 } }];
+  assert.deepEqual(LV.chosenTeams(ev, 2), { a: 0, b: 0 });
+  assert.deepEqual(LV.chosenTeams(ev, 2, { b: 1, a: -1, d: 0 }), { b: 1, d: 0 });
+  const act = { seed: 5, teams: 2, base: { a: 0, b: 1 }, moves: [{ u: 'a', t: 1, at: 10 }] }, now = { a: 1, b: 1 };
+  assert.equal(LV.teamAt(act, now, 'a', 9), 0); assert.equal(LV.teamAt(act, now, 'a', 11), 1); assert.equal(LV.teamAt(act, now, 'c', 3), undefined);
+  // a's right answer at id 5 opens team 0's first stall; after the move a answers for team 1
+  const q0 = LV.stationQ(0, LV.stationSeed(5, 0, 0)), q1 = LV.stationQ(0, LV.stationSeed(5, 1, 0));
+  const ans = q => q.id === 'words' ? q.key : q.id === 'calc' ? String(q.answer) : q.id === 'order' ? q.items.map((_, k) => k) : q.answer;
+  const P = LV.foldBreakout(act, [{ id: 5, kind: 'bo-answer', user_id: 'a', item: '0', payload: { a: ans(q0) } }, { id: 12, kind: 'bo-answer', user_id: 'a', item: '0', payload: { a: ans(q1) } }], (u, id) => LV.teamAt(act, now, u, id));
+  assert.equal(P[0].stage, 1); assert.equal(P[1].stage, 1);
+});
