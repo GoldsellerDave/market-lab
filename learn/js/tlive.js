@@ -2,13 +2,13 @@
 // The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
 // publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
 // A reload rebuilds everything from the session's events (resume).
-import { rpc, errText, DEMO } from './api.js?v=3c123bfc';
-import { $, $$, esc, view, toast, busy } from './ui.js?v=3c123bfc';
-import * as LV from './live.js?v=3c123bfc';
-import { UNITS } from './units.js?v=3c123bfc';
-import { CONTENT } from './content.js?v=3c123bfc';
-import * as FX from './fx.js?v=3c123bfc';
-import * as SND from './sound.js?v=3c123bfc';
+import { rpc, errText, DEMO } from './api.js?v=17bafd7d';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=17bafd7d';
+import * as LV from './live.js?v=17bafd7d';
+import { UNITS } from './units.js?v=17bafd7d';
+import { CONTENT } from './content.js?v=17bafd7d';
+import * as FX from './fx.js?v=17bafd7d';
+import * as SND from './sound.js?v=17bafd7d';
 
 const T_TICK = 1500;
 const PRESENT_S = 40;   // seen in the last 40 s = here
@@ -36,7 +36,8 @@ export function publicView(st, now = Date.now()) {
     <p>Open <b>EcoLogic Learn</b>, sign in, and tap <b>Join live lesson</b> (or enter the code).</p><div class="lv-qr" data-qr="${esc(joinUrl(st.code))}"></div>
     <p class="note">${st.here || 0} joined</p></div>`;
   const timer = a.endsAt ? `<div class="lv-timer" data-ends="${a.endsAt}"${a.kind === 'breakout' ? ' data-soft="1"' : ''}></div>` : '';
-  const head = `<div class="lv-top"><span class="chip">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</span><span class="lv-small">Code ${esc(st.code)}</span>${timer}</div>`;
+  const [aic, anm] = LV.actLabel(a);
+  const head = `<div class="lv-top"><span class="chip">${aic} ${esc(anm)}</span><span class="lv-small">Code ${esc(st.code)}</span>${timer}</div>`;
   if (a.kind === 'quiz') {
     const it = LV.quizItem(a.qids[a.i]), order = LV.quizOrder(it.id, a.seed), r = a.res || {};
     if (a.phase === 'board') return a.i >= a.qids.length - 1
@@ -74,35 +75,39 @@ export function publicView(st, now = Date.now()) {
   if (a.kind === 'breakout') return breakoutBoard(a, head, now);
   return head;
 }
-// The breakout on the projector: a night-market street per team, each runner moving from stall to stall
+// The breakout on the projector: a street (night market) or a snowy trail (Christmas) per team, each runner moving
+// from place to place
 function breakoutBoard(a, head, now) {
-  const P = a.prog || {}, S = LV.STATIONS, n = S.length, MAXL = 12, out = Object.values(P).filter(p => p.done).length;
+  const H = LV.huntOf(a), P = a.prog || {}, S = H.stations, n = S.length, MAXL = 12, out = Object.values(P).filter(p => p.done).length;
+  const deco = FX.deco(H.theme), wrap = (cls, html) => `<div class="nm ${H.theme} ${cls}">${head}${deco}${html}</div>`, cash = H.final;
   if (a.phase === 'end') {
-    return `<div class="nm nm-show">${head}${FX.lanterns()}${FX.podiumHtml(LV.standings(a).slice(0, 10), { title: 'Night Market champions', unit: '🪙',
-      note: `${out} of ${a.teams} ${a.solo ? 'students' : 'teams'} opened the cash box` })}</div>`;
+    return wrap('nm-show', FX.podiumHtml(LV.standings(a).slice(0, 10), { title: H.champions, unit: '🪙',
+      note: `${out} of ${a.teams} ${a.solo ? 'students' : 'teams'} ${cash.verb}` }));
   }
   const lanes = a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t);
   if (a.phase === 'teams' && !a.solo) {
     const who = a.who || {}, none = (a.waiting || 0);
-    return `<div class="nm">${head}${FX.lanterns()}<h2 class="nm-title">🔐 Night Market Escape</h2>
+    return wrap('', `<h2 class="nm-title">${H.icon} ${esc(H.short)}</h2>
       <p class="nm-sub">${a.choose ? 'Sit with your group, then tap your group\'s team on your device.' : 'Find your team. The race starts soon!'}${a.choose && none ? ` · ${none} still to choose` : ''}</p>
-      <div class="nm-teams">${lanes.map(t => { const [ic, nm] = LV.TEAM_NAMES[t], m = who[t] || [];
-        return `<div class="nm-tcard" data-fk="T${t}"><span class="nm-tic">${ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || '…'}</span><em>${m.length}</em></div>`; }).join('')}</div></div>`;
+      ${H.id !== 'ped' ? `<p class="nm-story">${esc(H.story)}</p>` : ''}
+      <div class="nm-teams">${lanes.map(t => { const [ic, nm] = LV.teamName(a, t), m = who[t] || [];
+        return `<div class="nm-tcard" data-fk="T${t}"><span class="nm-tic">${ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || '…'}</span><em>${m.length}</em></div>`; }).join('')}</div>`);
   }
   const over = a.phase === 'run' && a.endsAt && now > a.endsAt;
-  const booths = [...S, { icon: '🔐', stall: 'Cash box', c: '#c9a227' }];
+  const booths = [...S, cash];
   const lane = t => {
     const p = P[t] || { stage: 0, score: 0 }, [ic, nm] = LV.laneLabel(a, t), at = p.done ? n : Math.min(p.stage || 0, n);
     return `<div class="nm-lane ${p.done ? 'out' : ''}" data-fk="L${t}"><span class="nm-team">${esc(nm)}</span>
-      <div class="nm-road">${booths.map((s, i) => `<span class="nm-booth ${p.done || i < at ? 'done' : i === at ? 'here' : ''}" style="--c:${s.c};grid-column:${i + 1}">${i === n && p.done ? '🔓' : s.icon}</span>`).join('')}
+      <div class="nm-road" style="--n:${n + 1}">${booths.map((s, i) => `<span class="nm-booth ${p.done || i < at ? 'done' : i === at ? 'here' : ''}" style="--c:${s.c};grid-column:${i + 1}">${i === n && p.done ? cash.open : s.icon}</span>`).join('')}
         <span class="nm-runner" data-fk="R${t}" style="grid-column:${at + 1}"><i>${esc(ic)}</i></span></div>
-      <em class="nm-pts">${p.done ? `${MEDAL[p.rank - 1] || '🔓'} ` : ''}<b>${p.score || 0}</b> 🪙</em></div>`;
+      <em class="nm-pts">${p.done ? `${MEDAL[p.rank - 1] || cash.open} ` : ''}<b>${p.score || 0}</b> 🪙</em></div>`;
   };
-  return `<div class="nm">${head}${FX.lanterns()}<h2 class="nm-title">🔐 Night Market Escape${a.solo ? ' · solo race' : ''}</h2>
-    <p class="nm-sub">${a.phase === 'teams' ? (a.solo ? 'Everyone races alone. Get ready…' : 'Find your team. The race starts soon!') : over ? '⏰ Time is up! Keep going until your teacher stops the race.' : 'Five stalls, five digits: open the cash box first!'}${a.solo && a.phase !== 'teams' ? ` · ${out} of ${a.teams} escaped` : ''}</p>
-    <div class="nm-lane nm-head"><span></span><div class="nm-road">${booths.map(s => `<span style="--c:${s.c}">${s.icon}<small>${esc(s.stall)}</small></span>`).join('')}</div><span></span></div>
+  const goal = H.id === 'ped' ? 'Five stalls, five digits: open the cash box first!' : `${n} places, ${n} letters: unscramble the magic word to start Santa's sleigh!`;
+  return wrap('', `<h2 class="nm-title">${H.icon} ${esc(H.short)}${a.solo ? ' · solo race' : ''}</h2>
+    <p class="nm-sub">${a.phase === 'teams' ? (a.solo ? 'Everyone races alone. Get ready…' : 'Find your team. The race starts soon!') : over ? '⏰ Time is up! Keep going until your teacher stops the race.' : goal}${a.solo && a.phase !== 'teams' ? ` · ${out} of ${a.teams} finished` : ''}</p>
+    <div class="nm-lane nm-head"><span></span><div class="nm-road" style="--n:${n + 1}">${booths.map(s => `<span style="--c:${s.c}">${s.icon}<small>${esc(s.stall)}</small></span>`).join('')}</div><span></span></div>
     <div class="nm-street ${a.solo ? 'solo' : ''}">${lanes.slice(0, a.solo ? MAXL : lanes.length).map(lane).join('')}</div>
-    ${a.solo && lanes.length > MAXL ? `<p class="nm-sub">…and ${lanes.length - MAXL} more racing</p>` : ''}</div>`;
+    ${a.solo && lanes.length > MAXL ? `<p class="nm-sub">…and ${lanes.length - MAXL} more racing</p>` : ''}`);
 }
 // Replace an element's content only when it really changed, so screens do not flicker or jump every second
 function put(el, html) { if (!el || el._h === html) return false; el.innerHTML = html; el._h = html; return true; }
@@ -150,10 +155,10 @@ export function livePresent(id, token) {
         const ln = document.querySelector(`[data-fk="L${t}"]`), rn = ln && ln.querySelector('.nm-runner'), [ic, nm] = LV.laneLabel(a, +t);
         if (q.done && !o.done) {
           FX.firework(rn || ln); FX.confetti({ n: 50, at: rn || ln }); if (ln) FX.float(`+${q.score - o.score} 🪙`, rn || ln);
-          FX.banner(`${esc(ic)} <b>${esc(nm)}</b> opened the cash box! ${MEDAL[q.rank - 1] || '🔓'}`, { big: true, sound: 'unlock', ms: 3200 });
+          const H = LV.huntOf(a); FX.banner(`${esc(ic)} <b>${esc(nm)}</b> ${esc(H.final.verb)}! ${MEDAL[q.rank - 1] || H.final.open}`, { big: true, sound: H.id === 'ped' ? 'unlock' : 'bells', ms: 3200 });
         } else if (q.stage > o.stage) {
-          SND.play('coin'); if (ln) FX.float(`+${q.score - o.score} 🪙`, rn || ln);
-          if (!a.solo) { const stl = LV.STATIONS[q.stage - 1]; FX.banner(`${esc(ic)} <b>${esc(nm)}</b> solved the ${stl.icon} ${esc(stl.stall)}!`, { ms: 1800 }); }
+          SND.play(LV.huntOf(a).id === 'ped' ? 'coin' : 'jingle'); if (ln) FX.float(`+${q.score - o.score} 🪙`, rn || ln);
+          if (!a.solo) { const stl = LV.huntOf(a).stations[q.stage - 1]; FX.banner(`${esc(ic)} <b>${esc(nm)}</b> solved the ${stl.icon} ${esc(stl.stall)}!`, { ms: 1800 }); }
         }
       }
     }
@@ -299,6 +304,8 @@ export function liveConsole({ cls, token, onBack }) {
   }
   const units = (key) => UNITS.filter(u => CONTENT[u.id] && (CONTENT[u.id][key] || []).length);
   function config(k) {
+    const hunt = LV.KINDS[k].hunt || 'ped'; if (LV.KINDS[k].as) k = LV.KINDS[k].as;
+    const kk = hunt === 'ped' ? k : 'xmas';
     const box = $('#cfg'), unitSel = key => `<label>Unit<br><select id="cu">${units(key).map(u => `<option value="${u.id}" ${u.id === '2.6' ? 'selected' : ''}>${u.id} ${esc(u.title || '')}</option>`).join('')}</select></label>`;
     const form = {
       quiz: `${unitSel('MCQ')}<label>Questions<br><select id="cn"><option>5</option><option selected>8</option><option>10</option></select></label><label>Seconds each<br><select id="cs"><option>15</option><option selected>20</option><option>30</option></select></label>`,
@@ -310,9 +317,9 @@ export function liveConsole({ cls, token, onBack }) {
       peer: `<label>Paper 2 question<br><select id="pq2">${units('P2').flatMap(u => CONTENT[u.id].P2.map(q => `<option value="${q.id}" ${q.id === 'p26-analyse' ? 'selected' : ''}>${u.id} · ${q.marks} marks · ${esc(q.q.slice(0, 60))}</option>`)).join('')}</select></label>`,
       breakout: `<label>Teams made by<br><select id="bmode"><option value="choose">Students choose (e.g. one team per desk group)</option><option value="auto">The app (mixed English levels)</option></select></label>
         <label>Teams<br><select id="bt"><option value="s">Solo: everyone races alone</option>${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === Math.min(6, Math.max(2, Math.ceil(here().length / 4))) ? 'selected' : ''}>${n} teams</option>`).join('')}</select></label>
-        <label>Minutes<br><select id="bm"><option>15</option><option selected>20</option><option>25</option></select></label><p class="note">Each student uses their own device; any team member can answer for the team. You can move students between teams by dragging their names.</p>`
+        <label>Minutes<br><select id="bm"><option>15</option><option ${hunt === 'ped' ? 'selected' : ''}>20</option><option>25</option><option ${hunt === 'ped' ? '' : 'selected'}>30</option><option>40</option></select></label><p class="note">Each student uses their own device; any team member can answer for the team. You can move students between teams by dragging their names.</p>`
     }[k];
-    box.innerHTML = `<div class="lv-form"><h3>${LV.KINDS[k].icon} ${esc(LV.KINDS[k].name)}</h3>${form}<button id="go">Start</button></div>`;
+    box.innerHTML = `<div class="lv-form"><h3>${LV.KINDS[kk].icon} ${esc(LV.KINDS[kk].name)}</h3>${hunt === 'xmas' ? `<p class="note">${esc(LV.HUNTS.xmas.story)} Eight games: ${LV.HUNTS.xmas.stations.map(s => `${s.icon} ${s.game}`).join(', ')}.</p>` : ''}${form}<button id="go">Start</button></div>`;
     if (k === 'breakout') { const sync = () => { $('#bmode').closest('label').hidden = $('#bt').value === 's'; }; $('#bt').onchange = sync; sync(); }
     if (k === 'poll') $('#pp').onchange = e => { $('#pcust').hidden = e.target.value !== 'c'; };
     $('#go').onclick = () => {
@@ -327,7 +334,7 @@ export function liveConsole({ cls, token, onBack }) {
         const solo = $('#bt').value === 's', choose = !solo && $('#bmode').value === 'choose', n = solo ? here().length : +$('#bt').value, seed = Math.floor(Math.random() * 1e9);
         if (!here().length || (!choose && here().length < n)) return toast(solo ? 'Nobody is here yet.' : `${n} teams need at least ${n} students here.`);
         st.teams = solo ? LV.soloTeams(here(), seed) : choose ? {} : LV.makeTeams(here(), n, seed);
-        newAct('breakout', { seed, teams: n, solo, choose, moved: {}, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
+        newAct('breakout', { hunt, seed, teams: n, solo, choose, moved: {}, minutes: +$('#bm').value, phase: 'teams', who: whoOf(n) });
       }
     };
   }
@@ -350,7 +357,7 @@ export function liveConsole({ cls, token, onBack }) {
     if (a.kind === 'peer') return `<h3>🤝 Peer marking</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'write' ? '<button data-c="swap">Swap answers for marking</button>' : a.phase === 'mark' ? '<button data-c="return">Return the marks</button>' : ''}${end}</div>
       <p class="note">Nobody marks their own answer. Names are hidden from the marker.</p>`;
     if (a.kind === 'breakout') { const late = here().filter(m => !(m.user_id in st.teams)).length;
-      return `<h3>🔐 Breakout · ${a.solo ? `solo race, ${a.teams} students` : `${a.teams} teams`}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? `<button data-c="bgo">Start the race</button>${a.solo || a.choose ? '' : '<button class="alt" data-c="bshuffle">New teams</button>'}` : ''}
+      return `<h3>${LV.huntOf(a).icon} ${LV.huntOf(a).id === 'ped' ? 'Breakout' : esc(LV.huntOf(a).short)} · ${a.solo ? `solo race, ${a.teams} students` : `${a.teams} teams`}</h3><div class="row" style="gap:8px;flex-wrap:wrap">${a.phase === 'teams' ? `<button data-c="bgo">Start the race</button>${a.solo || a.choose ? '' : '<button class="alt" data-c="bshuffle">New teams</button>'}` : ''}
       ${late && a.phase !== 'end' ? `<button class="alt" data-c="badd">Add ${late} new arrival${late > 1 ? 's' : ''}</button>` : ''}
       ${a.phase === 'run' ? '<button class="alt" data-c="bplus">+2 minutes</button><button data-c="bstop">Stop and show the podium</button>' : ''}${end}</div>
       ${a.phase === 'run' && a.endsAt && Date.now() > a.endsAt ? '<p class="note">⏰ Time is up. Teams can keep going: press <b>Stop and show the podium</b> when you are ready.</p>' : ''}
@@ -366,7 +373,7 @@ export function liveConsole({ cls, token, onBack }) {
   }
   function renderResults(box) {
     const a = st.act;
-    if (!a) { box.innerHTML = (st.log || []).length ? `<h3>Earlier in this lesson</h3><ul>${st.log.slice().reverse().map(l => `<li>${LV.KINDS[l.kind].icon} ${esc(LV.KINDS[l.kind].name)}: ${l.n} responses</li>`).join('')}</ul>` : ''; return; }
+    if (!a) { box.innerHTML = (st.log || []).length ? `<h3>Earlier in this lesson</h3><ul>${st.log.slice().reverse().map(l => `<li>${(LV.KINDS[l.kind] || LV.KINDS.breakout).icon} ${esc((LV.KINDS[l.kind] || LV.KINDS.breakout).name)}: ${l.n} responses</li>`).join('')}</ul>` : ''; return; }
     const ev = events.filter(e => e.id > (a.from || 0) && (!a.cutoff || e.id <= a.cutoff));
     if (a.kind === 'quiz') { const r = LV.foldQuiz(a.qids[a.i], a.secs, ev); const missing = here().filter(m => !(r && r.by[m.user_id]));
       box.innerHTML = `<h3>Answers</h3><p>${r ? r.n : 0} of ${here().length} answered · ${r ? pctx(r.right, r.n) : 0}% right</p>${missing.length && a.phase === 'open' ? `<p class="note">Still to answer: ${missing.map(m => esc(m.name)).join(', ')}</p>` : ''}`; }
@@ -381,7 +388,7 @@ export function liveConsole({ cls, token, onBack }) {
     else if (a.kind === 'breakout') {
       box.innerHTML = (a.solo ? '' : teamBoard(a)) + `<h3>${a.solo ? 'Students' : 'Progress'}</h3><div class="scroll"><table class="grid"><tr><th>${a.solo ? 'Student' : 'Team'}</th>${a.solo ? '' : '<th>Members</th>'}<th>Stall</th><th class="num">Wrong tries</th><th class="num">Hints</th><th class="num">Points</th></tr>
         ${(a.solo ? LV.raceOrder(a) : Array.from({ length: a.teams }, (_, t) => t)).map(t => { const p = (a.prog || {})[t] || {}; const mem = Object.entries(st.teams).filter(([, x]) => x === t).map(([u]) => nameOf(u));
-          return `<tr><td>${a.solo ? esc(mem[0] || '') : `${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}`}</td>${a.solo ? '' : `<td>${mem.map(esc).join(', ')}</td>`}<td>${p.done ? `escaped (${p.rank})` : p.stage >= LV.STATIONS.length ? 'cash box' : esc((LV.STATIONS[p.stage || 0] || {}).stall || '')}</td>
+          return `<tr><td>${a.solo ? esc(mem[0] || '') : LV.teamName(a, t).join(' ')}</td>${a.solo ? '' : `<td>${mem.map(esc).join(', ')}</td>`}<td>${p.done ? `finished (${p.rank})` : p.stage >= LV.huntOf(a).stations.length ? esc(LV.huntOf(a).final.stall) : esc((LV.huntOf(a).stations[p.stage || 0] || {}).stall || '')}</td>
             <td class="num">${Object.values(p.wrong || {}).reduce((x, y) => x + y, 0)}</td><td class="num">${(p.hints || []).length}</td><td class="num">${p.score || 0}</td></tr>`; }).join('')}</table></div>`;
     } else box.innerHTML = '';
   }
@@ -393,7 +400,7 @@ export function liveConsole({ cls, token, onBack }) {
     const chip = u => `<button class="tb-chip ${selU === u ? 'sel' : ''} ${live.some(m => m.user_id === u) ? '' : 'away'}" draggable="true" data-u="${esc(u)}" title="Drag to another team">${esc(names(u))}${a.moved && u in a.moved ? ' 📌' : ''}</button>`;
     const col = (t, title, list) => `<div class="tb-col" data-team="${t}"><div class="tb-head">${title}<em>${list.length}</em></div>${list.map(chip).join('') || '<span class="note">Drop names here</span>'}</div>`;
     return `<h3>Teams</h3><p class="note">${a.choose && a.phase === 'teams' ? 'Students tap their team on their device. ' : ''}Drag a name to another team, or tap a name and then a team. 📌 = moved by you${a.phase === 'run' ? ' (answers they already gave stay with their old team)' : ''}.</p>
-      <div class="tb-cols">${Array.from({ length: a.teams }, (_, t) => col(t, `${LV.TEAM_NAMES[t][0]} ${LV.TEAM_NAMES[t][1]}`, byTeam(t))).join('')}${a.phase === 'teams' && (a.choose || none.length) ? col(-1, 'Not in a team yet', none) : ''}</div>`;
+      <div class="tb-cols">${Array.from({ length: a.teams }, (_, t) => col(t, LV.teamName(a, t).join(' '), byTeam(t))).join('')}${a.phase === 'teams' && (a.choose || none.length) ? col(-1, 'Not in a team yet', none) : ''}</div>`;
   }
   function moveTo(u, t) {
     const a = st.act; if (!a || a.kind !== 'breakout' || a.phase === 'end' || !u || st.teams[u] === t || (t < 0 && a.phase !== 'teams')) return;

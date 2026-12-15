@@ -145,7 +145,7 @@ with sync_playwright() as pw:
     P.wait_for_selector('.pod .p1 .pod-who', timeout=9000); ok(P.locator('.pod-col.p1, .pod-col.p2').count() == 2, 'breakout: podium on the projector at the end')
     P.wait_for_timeout(5200); shot(P, 'projector-podium')
     for p in lead.values(): p.wait_for_selector('text=You opened the cash box')
-    ok('escaped (1)' in T.inner_text('#res') and 'escaped (2)' in T.inner_text('#res'), 'breakout: teacher table shows places')
+    ok('finished (1)' in T.inner_text('#res') and 'finished (2)' in T.inner_text('#res'), 'breakout: teacher table shows places')
     sc = T.locator('#res td.num').all_inner_texts(); ok(len(sc) >= 6, 'breakout: scores listed')
     # ---- students choose their team (desk groups); the teacher drags names between teams
     endact(); start('breakout', lambda: (T.select_option('#bt', '2'), T.select_option('#bmode', 'choose')))
@@ -190,10 +190,69 @@ with sync_playwright() as pw:
     P.wait_for_function("document.querySelector('#pv').innerText.includes('3 of 3 students opened the cash box')", timeout=15000)
     for p in S: p.wait_for_selector('.nm-medal')
     names = P.inner_text('#pv'); ok(all(n in names for n in ('An', 'Tony', 'Mia')), 'solo: projector lanes show first names'); shot(P, 'projector-solo')
-    ok('Student' in T.inner_text('#res') and 'escaped (1)' in T.inner_text('#res'), 'solo: teacher table by student')
+    ok('Student' in T.inner_text('#res') and 'finished (1)' in T.inner_text('#res'), 'solo: teacher table by student')
+    # ---- the Grinch's Christmas Treasure Hunt: one team plays all eight games and starts the sleigh
+    endact(); start('xmas', lambda: (T.select_option('#bt', '2'), T.select_option('#bmode', 'auto')))
+    for p in S: p.wait_for_selector('.nm-teambar')
+    ok('Grinch' in S[0].inner_text('.nm-intro') and S[0].locator('.xm-lights').count() == 1, 'xmas: story and fairy lights on the phones')
+    P.wait_for_selector('.nm.xm'); T.click('[data-c="bgo"]')
+    X = next(p for p in S if team_of(p) == 0)
+    try: X.wait_for_selector('#xg')
+    except Exception: print('DEBUG', errors[:3], X.inner_text('main')[:600]); raise
+    P.wait_for_timeout(3600); shot(P, 'xmas-projector')
+    IDS = ['ppc', 'drop', 'riddle', 'price', 'shift', 'toyshop', 'mistake', 'cross']
+    def setr(p, v): p.evaluate(f"(() => {{ const r = document.querySelector('#xk'); r.value = {v}; r.dispatchEvent(new Event('input')); }})()")
+    for n, sid in enumerate(IDS):
+        X.wait_for_function(f"window.__huntQ && window.__huntQ.id === '{sid}' && !!document.querySelector('#xg')", timeout=12000)
+        q = X.evaluate('window.__huntQ')
+        if sid in ('ppc', 'drop', 'riddle', 'price', 'cross'): X.wait_for_timeout(1600); shot(X, f'xmas-{sid}')
+        if sid == 'ppc':
+            setr(X, q['want']); X.fill('#xoc', str(q['oc'] + 5)); X.click('#bs'); X.wait_for_selector('.fb.no'); ok(True, 'xmas: a wrong opportunity cost is marked wrong')
+            X.fill('#xoc', str(q['oc'])); X.click('#bs')
+        elif sid == 'drop':
+            i = int(X.get_attribute('.xg-present', 'data-i')); X.click(f'.xg-chim[data-k="{"land" if q["items"][i]["k"] != "land" else "capital"}"]')
+            for _ in range(40):
+                if not X.locator('.xg-present').count(): break
+                i = int(X.get_attribute('.xg-present', 'data-i')); X.click(f'.xg-chim[data-k="{q["items"][i]["k"]}"]')
+        elif sid == 'riddle':
+            for w in q['words']:
+                for c in dict.fromkeys(w['w']): X.click(f'.xg-key[data-c="{c}"]')
+                X.wait_for_timeout(1100)
+        elif sid == 'price':
+            e = q['prices'].index(q['eq']); setr(X, 0); X.click('#xgopen'); ok(X.locator('.xg-stall.short').count() == 1, 'xmas: a low price shows a shortage (a queue)')
+            setr(X, e); X.click('#xgopen')
+        elif sid == 'shift':
+            X.click(f'[data-c="{q["curve"]}"][data-d="{q["dir"]}"]'); X.click(f'[data-p="{q["price"]}"]'); X.click(f'[data-q="{q["qty"]}"]'); shot(X, 'xmas-shift'); X.click('#bs')
+        elif sid == 'toyshop':
+            X.fill('#xped', str(q['ped'])); X.click(f'[data-r="{q["rev"]}"]'); shot(X, 'xmas-toyshop'); X.click('#bs')
+        elif sid == 'mistake':
+            X.click(f'[data-l="{q["bad"]}"]'); X.click(f'[data-f="{q["fix"]}"]'); shot(X, 'xmas-mistake'); X.click('#bs')
+        else:
+            for w in q['words']:
+                for _ in range(3):
+                    X.click(f'.xc[data-x="{w["x"]}"][data-y="{w["y"]}"]')
+                    if w['def'] in X.inner_text('#xgclue'): break
+                cells = [(w['x'] + (k if w['dir'] == 'across' else 0), w['y'] + (k if w['dir'] == 'down' else 0)) for k in range(len(w['a']))]
+                X.keyboard.type(''.join(c for (cx, cy), c in zip(cells, w['a']) if not X.evaluate(f"document.querySelector('.xc[data-x=\"{cx}\"][data-y=\"{cy}\"] span').textContent")))
+        try: X.wait_for_function(f"(window.__live.st.act.prog[0] || {{}}).stage >= {n + 1}", timeout=12000)
+        except Exception:
+            print('XDEBUG', sid, X.inner_text('#xg')[:200] if X.locator('#xg').count() else X.inner_text('#lvb')[:300], X.evaluate("JSON.stringify([...document.querySelectorAll('.xg-grid > *')].map(b => b.tagName === 'B' ? '.' : (b.querySelector('span').textContent || '_')).join(''))"), q.get('w'), [w['a'] for w in q.get('words', [])] if sid == 'cross' else ''); raise
+        ok(True, f'xmas: stage {n + 1} ({sid}) solved through its game')
+    X.wait_for_selector('.xg-tile'); X.wait_for_timeout(1600); shot(X, 'xmas-sleigh')
+    letters = X.evaluate('window.__live.st.act.prog[0].digits')
+    ok(len(letters) == 8 and X.locator('.nm-code.letters span.on').count() == 8, 'xmas: eight letters collected')
+    target = next(w for w in ('SCARCITY', 'SHORTAGE', 'RESOURCE', 'CONSUMER', 'PRODUCER', 'SUPPLIER') if sorted(w) == sorted(letters))
+    for c in target: X.locator('.xg-tile:not([disabled])', has_text=c).first.click()
+    X.click('#vs'); X.wait_for_selector('.nm-medal', timeout=12000); ok('started Santa' in X.inner_text('#lvb'), 'xmas: the magic word starts the sleigh')
+    P.wait_for_timeout(2500); shot(P, 'xmas-projector-done'); ok('Reindeer' in P.inner_text('#pv'), 'xmas: Christmas team names on the projector')
+    steps = T.evaluate("JSON.parse(localStorage.getItem('ecl:demo:db')).steps || []")
+    xs = [s for s in steps if str(s.get('item_id', '')).startswith('bo-xmas-')]
+    ok(len({s['item_id'] for s in xs}) >= 6 and all(s.get('kc') for s in xs), f'xmas: games logged with KCs ({len(xs)} rows)')
+    T.click('[data-c="bstop"]'); P.wait_for_selector('.pod .p1 .pod-who', timeout=9000); ok('North Pole champions' in P.inner_text('#pv'), 'xmas: podium at the end')
+    P.wait_for_timeout(5000); shot(P, 'xmas-podium')
     # ---- resume: reload the console mid-lesson
     T.reload(); T.wait_for_selector('#golive'); T.click('#golive'); T.wait_for_selector('.lv-codeinline'); ok(T.inner_text('.lv-codeinline') == code, 'resume: same lesson and code after a reload')
-    ok(T.locator('[data-c="end"]').count() == 1 and 'Breakout' in T.inner_text('#ctl'), 'resume: the running activity is rebuilt')
+    ok(T.locator('[data-c="end"]').count() == 1 and 'Treasure Hunt' in T.inner_text('#ctl'), 'resume: the running activity is rebuilt')
     shot(T, 'console')
     # ---- the step log
     T.wait_for_timeout(4600)
@@ -204,7 +263,9 @@ with sync_playwright() as pw:
     ok(any(s['activity'] == 'breakout' and s['outcome'] == 'hint' for s in steps), 'step log: breakout hint row')
     # ---- end the lesson
     T.click('#endl'); T.click('#endl'); T.wait_for_selector('#golive')
-    for p in S: p.wait_for_selector('text=has ended', timeout=9000)
+    for k, p in enumerate(S):
+        try: p.wait_for_selector('text=has ended', timeout=9000)
+        except Exception: print('DEBUG end', k, errors[:4], p.inner_text('main')[:300]); raise
     ok(True, 'end: students told the lesson ended'); P.wait_for_selector('text=has ended', timeout=9000)
     for p in S: no_overflow(p, 'student end')
     b.close()

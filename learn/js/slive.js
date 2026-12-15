@@ -1,14 +1,15 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=3c123bfc';
-import { $, $$, esc, view, toast } from './ui.js?v=3c123bfc';
-import * as LV from './live.js?v=3c123bfc';
-import * as L from './log.js?v=3c123bfc';
-import { kcFor } from './kcmap.js?v=3c123bfc';
-import { markShort } from './engine.js?v=3c123bfc';
-import * as FX from './fx.js?v=3c123bfc';
-import { play } from './sound.js?v=3c123bfc';
+import { rpc, errText, token, DEMO } from './api.js?v=17bafd7d';
+import { $, $$, esc, view, toast } from './ui.js?v=17bafd7d';
+import * as LV from './live.js?v=17bafd7d';
+import * as L from './log.js?v=17bafd7d';
+import { kcFor } from './kcmap.js?v=17bafd7d';
+import { markShort } from './engine.js?v=17bafd7d';
+import * as FX from './fx.js?v=17bafd7d';
+import { renderGame, stopGames } from './xgames.js?v=17bafd7d';
+import { play } from './sound.js?v=17bafd7d';
 
 const LETTERS = 'ABCDEF';
 const MEDAL = ['🥇', '🥈', '🥉'];
@@ -94,8 +95,9 @@ export function liveStudent({ code, band, onLeave }) {
     if (!a) return frame(`<div class="hero"><h1>You're in! 🎉</h1><p class="lede">Wait for your teacher to start an activity.</p></div>`);
     const bo = a.kind === 'breakout', t = a.endsAt ? `<div class="lv-timer" data-left="${a.endsAt}"${bo ? ' data-soft="1"' : ''}></div>` : '';
     const D = { quiz: quiz, poll: poll2, write: write, ask: ask, chain: chain, peer: peer, breakout: breakout }[a.kind];
-    const night = bo || (a.kind === 'quiz' && a.phase === 'board');
-    frame(`${night ? FX.lanterns(7) : ''}<p class="eyebrow">${LV.KINDS[a.kind].icon} ${esc(LV.KINDS[a.kind].name)}</p>${t}${bo ? '<div id="nmover" class="nm-over" hidden>⏰ Time is up! Keep going until your teacher stops the race.</div>' : ''}<div id="lvb"></div>`, night ? 'nm nm-stu' : '');
+    const night = bo || (a.kind === 'quiz' && a.phase === 'board'), theme = bo ? LV.huntOf(a).theme : 'nm', [aic, anm] = LV.actLabel(a);
+    stopGames();
+    frame(`${night ? FX.deco(theme, 7) : ''}<p class="eyebrow">${aic} ${esc(anm)}</p>${t}${bo ? '<div id="nmover" class="nm-over" hidden>⏰ Time is up! Keep going until your teacher stops the race.</div>' : ''}<div id="lvb"></div>`, night ? `nm ${theme} nm-stu` : '');
     D(a, $('#lvb')); tickTimers();
   }
 
@@ -197,22 +199,22 @@ export function liveStudent({ code, band, onLeave }) {
     const t = st.teams[me];
     if (t == null) { el.innerHTML = '<div class="nm-intro"><div class="nm-bigicon">🏮</div><h2>You are not in a team yet</h2><p>Ask your teacher to add you (they can add new arrivals).</p></div>'; return; }
     const [ic, nm] = LV.laneLabel(a, t), p = (a.prog || {})[t] || { stage: 0, digits: [], score: 0, hints: [] }, mates = a.solo ? '' : ((a.who || {})[t] || []).join(', ');
-    const my = loc(), S = LV.STATIONS, cash = { icon: '🔐', stall: 'Cash box', c: '#c9a227' };
+    const my = loc(), H = LV.huntOf(a), S = H.stations, cash = H.final, word = cash.kind === 'word', sym = word ? 'letter' : 'digit';
     const banner = `<div class="nm-teambar"><b>${a.solo ? `${esc(ic)} ${esc(nm)}` : `${esc(ic)} Team ${esc(nm)}`}</b><span>${esc(mates)}</span><em id="nmpts"><b>${p.score}</b> 🪙</em></div>`;
     if (a.phase === 'teams') {
-      el.innerHTML = banner + `<div class="nm-intro"><div class="nm-bigicon">🔐</div><h2>Night Market Escape</h2>
-        <p>The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code.</p>
+      el.innerHTML = banner + `<div class="nm-intro"><div class="nm-bigicon">${H.icon}</div><h2>${esc(H.short)}</h2>
+        <p>${esc(H.story)}</p>
         <div class="nm-path">${[...S, cash].map(s => `<span style="--c:${s.c}">${s.icon}</span>`).join('<i></i>')}</div>
         <p>${a.solo ? 'You race on your own, with your own numbers.' : 'Work together: anyone in your team can answer.'}</p><p class="nm-wait">Waiting for the start<span class="dots"></span></p></div>`;
       return;
     }
     if (a.phase === 'end' || p.done) {
       const order = LV.raceOrder(a), place = order.indexOf(t) + 1, top = place && place <= 3;
-      el.innerHTML = banner + `<div class="nm-win ${p.done ? 'open' : ''}"><div class="nm-bigicon">${p.done ? '🔓' : '🏁'}</div>
-        <h2>${p.done ? 'You opened the cash box!' : 'The race is over'}</h2>${a.phase === 'end' || p.rank ? `<div class="nm-medal">${top ? MEDAL[place - 1] : '🎉'}</div><p class="nm-place">${a.phase === 'end' ? `Place ${place} of ${a.teams}` : `Place ${p.rank}`}</p>` : ''}
+      el.innerHTML = banner + `<div class="nm-win ${p.done ? 'open' : ''}"><div class="nm-bigicon">${p.done ? cash.open : '🏁'}</div>
+        <h2>${p.done ? `You ${esc(cash.verb)}!` : 'The race is over'}</h2>${a.phase === 'end' || p.rank ? `<div class="nm-medal">${top ? MEDAL[place - 1] : '🎉'}</div><p class="nm-place">${a.phase === 'end' ? `Place ${place} of ${a.teams}` : `Place ${p.rank}`}</p>` : ''}
         <p class="nm-score"><b>${p.score}</b> 🪙</p><p class="nm-wait">${a.phase === 'end' ? 'Look at the board for the podium!' : 'Watch the board while the others race'}<span class="dots"></span></p></div>`;
       // Celebrate once when the box opens, and once more at the end for a place on the podium
-      if (p.done && !my.cD) { my.cD = 1; sfx('unlock'); FX.confetti(); setTimeout(() => FX.rain('🪙', 24), 400); }
+      if (p.done && !my.cD) { my.cD = 1; sfx(word ? 'bells' : 'unlock'); FX.confetti(); setTimeout(() => FX.rain(word ? '❄️' : '🪙', 24), 400); }
       if (a.phase === 'end' && !my.cE) { my.cE = 1; if (top) { sfx('podium'); FX.fireworks(4); } else sfx('gong'); }
       return;
     }
@@ -222,39 +224,50 @@ export function liveStudent({ code, band, onLeave }) {
     const path = `<div class="nm-path">${[...S, cash].map((s, k) => `<span class="${k < i ? 'done' : k === i ? 'here' : ''}" style="--c:${s.c}">${k < i ? '✔' : s.icon}</span>`).join('<i></i>')}</div>`;
     // The digit slots of the cash-box code; a digit that has just been found pops in (once)
     const seen = my.seen || 0, found = S.filter((_, k) => digitOf(k) != null).length; my.seen = found;
-    const slots = `<div class="nm-code" id="nmcode" aria-label="Digits found">${S.map((_, k) => { const d = digitOf(k); return `<span class="${d != null ? `on${k >= seen ? ' new' : ''}` : ''}">${d != null ? esc(d) : '?'}</span>`; }).join('')}</div>`;
+    const slots = `<div class="nm-code ${word ? 'letters' : ''}" id="nmcode" aria-label="${word ? 'Letters' : 'Digits'} found">${S.map((_, k) => { const d = digitOf(k); return `<span class="${d != null ? `on${k >= seen ? ' new' : ''}` : ''}">${d != null ? esc(d) : '?'}</span>`; }).join('')}</div>`;
     if (i >= S.length) {
       my.vault ||= {};
-      el.innerHTML = banner + path + slots + `<div class="nm-stall nm-vault ${enter ? 'enter' : ''}" id="nmstall" style="--c:${cash.c}"><div class="nm-awning"></div><div class="nm-sign">🔐 The cash box</div><div class="nm-body">
-        <div class="nm-lock" id="nmlock">${my.vault.ok ? '🔓' : '🔒'}</div><p>Type the five digits in the order you found them.</p>
-        <input id="vc" class="nm-codein" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Cash box code" value="${esc(my.vault.c || '')}" ${my.vault.ok ? 'disabled' : ''}>
-        ${my.vault.ok ? '<p class="nm-wait">Opening the box<span class="dots"></span></p>' : '<button id="vs" style="width:100%;margin-top:8px">Open the box</button>'}<p class="lv-small" id="vf" aria-live="polite">${my.vault.msg || ''}</p></div></div>`;
+      const need = S.length, letters = (p.digits || []).map(String);
+      // The final lock: type the digits in order (Night Market), or tap the letters to spell the magic word (Christmas)
+      const entry = word
+        ? (() => { my.vault.pick ||= []; const used = my.vault.pick; return `<p>${esc(cash.prompt || 'Tap the letters to spell the magic word.')}</p>${H.clue ? `<p class="xg-small">Clue: ${esc(H.clue(a.seed, t))}</p>` : ''}
+            <div class="xg-word big" id="vword">${Array.from({ length: need }, (_, k) => `<span class="${used[k] != null ? 'on' : ''}" data-un="${k}">${used[k] != null ? esc(letters[used[k]]) : ''}</span>`).join('')}</div>
+            <div class="xg-tiles">${letters.map((c, k) => `<button class="xg-tile" data-tile="${k}" ${used.includes(k) || my.vault.ok ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>`; })()
+        : `<p>Type the ${need} digits in the order you found them.</p><input id="vc" class="nm-codein" inputmode="numeric" maxlength="${need}" autocomplete="off" aria-label="Cash box code" value="${esc(my.vault.c || '')}" ${my.vault.ok ? 'disabled' : ''}>`;
+      el.innerHTML = banner + path + slots + `<div class="nm-stall nm-vault ${enter ? 'enter' : ''}" id="nmstall" style="--c:${cash.c}"><div class="nm-awning"></div><div class="nm-sign">${cash.icon} ${esc(cash.stall)}</div><div class="nm-body">
+        <div class="nm-lock" id="nmlock">${my.vault.ok ? cash.open : cash.lock}</div>${entry}
+        ${my.vault.ok ? `<p class="nm-wait">${word ? 'Starting the sleigh' : 'Opening the box'}<span class="dots"></span></p>` : `<button id="vs" style="width:100%;margin-top:8px">${word ? 'Start the sleigh 🛷' : 'Open the box'}</button>`}<p class="lv-small" id="vf" aria-live="polite">${my.vault.msg || ''}</p></div></div>`;
+      if (word) {
+        $$('[data-tile]', el).forEach(b => (b.onclick = () => { if (my.vault.pick.length < need) { my.vault.pick.push(+b.dataset.tile); sfx('tap'); breakout(a, el); } }));
+        $$('[data-un]', el).forEach(b => (b.onclick = () => { const k = +b.dataset.un; if (my.vault.ok || my.vault.pick[k] == null) return; my.vault.pick.splice(k, 1); sfx('flip'); breakout(a, el); }));
+      }
       const vs = $('#vs'); if (vs) vs.onclick = async () => {
-        const c = $('#vc').value.replace(/\D/g, ''); if (c.length !== 5) return; my.vault.c = c;
-        const ok = c === (p.digits || []).join('');
-        if (ok) { pending = { act: a.id, t, stage: S.length, kind: 'bo-vault', payload: { code: c }, at: Date.now() }; my.vault.ok = true; my.vault.msg = ''; sfx('unlock'); breakout(a, el); FX.confetti({ n: 60, at: '#nmlock' }); }
-        else { my.vault.msg = `✘ That code does not open it (−${LV.FEES.vaultWrong} 🪙). Check the order of your digits.`; sfx('bad'); breakout(a, el); FX.shake('#nmstall'); }
+        const c = word ? my.vault.pick.map(k => letters[k]).join('') : $('#vc').value.replace(/\D/g, '');
+        if (c.length !== need) return; my.vault.c = c;
+        const ok = H.finalOk(c, a.seed, t);
+        if (ok) { pending = { act: a.id, t, stage: S.length, kind: 'bo-vault', payload: { code: c }, at: Date.now() }; my.vault.ok = true; my.vault.msg = ''; sfx(word ? 'bells' : 'unlock'); breakout(a, el); FX.confetti({ n: 60, at: '#nmlock' }); }
+        else { my.vault.msg = `✘ ${word ? 'That word does not start the sleigh' : 'That code does not open it'} (−${LV.FEES.vaultWrong} 🪙). ${word ? 'Tap a letter in the word to take it out.' : 'Check the order of your digits.'}`; sfx('bad'); breakout(a, el); FX.shake('#nmstall'); }
         await send('bo-vault', S.length, { code: c });
       };
       return;
     }
-    const st0 = S[i], q = LV.stationQ(i, LV.stationSeed(a.seed, t, i)), key = 's' + i;
+    const st0 = S[i], q = H.q(i, LV.stationSeed(a.seed, t, i)), key = 's' + i, itemId = `bo-${H.id === 'ped' ? '' : H.id + '-'}${q.id}`;
     my[key] ||= { tries: 0, t0: Date.now() };
     const hint = (p.hints || []).includes(i) || my[key].hint, solved = my[key].ok;
     const head = banner + path + slots + `<div class="nm-stall ${enter ? 'enter' : ''}" id="nmstall" style="--c:${st0.c}"><div class="nm-awning"></div>
-      <div class="nm-sign">${st0.icon} ${esc(st0.stall)} <small>Stall ${i + 1} of ${S.length}</small></div><div class="nm-body"><p class="nm-task">${esc(st0.task)}</p>`;
+      <div class="nm-sign">${st0.icon} ${esc(st0.stall)} <small>${H.place === 'stall' ? 'Stall' : 'Stage'} ${i + 1} of ${S.length}</small></div><div class="nm-body"><p class="nm-task">${esc(st0.task)}</p>`;
     // After a right answer the stall is closed: no more buttons, just the digit and a wait for the next stall to open
     if (solved) {
-      el.innerHTML = head + `<div class="nm-solved"><div class="nm-stamp">✔ Solved!</div><p>Your ${a.solo ? '' : "team's "}digit: <b class="nm-digit">${esc(LVdigit(a, t, i))}</b></p>
-        <p class="nm-wait">🚶 Walking to the next stall<span class="dots"></span></p></div></div></div>`;
+      el.innerHTML = head + `<div class="nm-solved"><div class="nm-stamp">✔ Solved!</div><p>Your ${a.solo ? '' : "team's "}${sym}: <b class="nm-digit">${esc(LVdigit(a, t, i))}</b></p>
+        <p class="nm-wait">${word ? '🛷 Off to the next place' : '🚶 Walking to the next stall'}<span class="dots"></span></p></div></div></div>`;
       return;
     }
     const foot = `<div id="bf" aria-live="polite">${my[key].msg || ''}</div>
-      ${hint ? `<div class="fb tip"><b>Hint</b>${esc(LV.HINTS[q.id])}</div>` : `<button class="alt nm-hint" id="bh">💡 Hint (costs ${LV.FEES.hint} 🪙)</button>`}</div></div>`;
+      ${hint ? `<div class="fb tip"><b>Hint</b>${esc(H.hint(q))}</div>` : `<button class="alt nm-hint" id="bh">💡 Hint (costs ${LV.FEES.hint} 🪙)</button>`}</div></div>`;
     const submit = async ans => {
       if (my[key].ok) return;
-      const ok = LV.checkStation(q, ans); my[key].tries++;
-      logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, item: { st: q.id }, kc: q.kc, attempt: my[key].tries, outcome: ok ? 'correct' : 'incorrect', response: JSON.stringify(ans).slice(0, 400), duration_ms: Date.now() - my[key].t0 });
+      const ok = H.check(q, ans); my[key].tries++;
+      logRow({ unit: H.unit(q), activity: 'breakout', item_id: itemId, item: { st: q.id, hunt: H.id }, kc: q.kc, attempt: my[key].tries, outcome: ok ? 'correct' : 'incorrect', response: JSON.stringify(ans).slice(0, 400), duration_ms: Date.now() - my[key].t0 });
       my[key].ok = ok; my[key].msg = ok ? '' : `<div class="fb no"><b>Not yet. Try again (−${LV.FEES.wrong} 🪙).</b></div>`;
       const from = $('#bs') ? $('#bs').getBoundingClientRect() : null;
       if (ok) pending = { act: a.id, t, stage: i, kind: 'bo-answer', payload: { a: ans }, at: Date.now() };
@@ -263,7 +276,12 @@ export function liveStudent({ code, band, onLeave }) {
       else { sfx('bad'); FX.shake('#nmstall'); }
       await send('bo-answer', i, { a: ans });
     };
-    if (q.id === 'words') {
+    if (H.id !== 'ped') {
+      // the Christmas games: a slip inside a game is not a wrong answer, so the box shows only checked answers' feedback
+      el.innerHTML = head + `<div id="xg" class="xg"></div>` + foot;
+      renderGame(q, $('#xg'), { st: my[key], sfx, submit: ans => { stopGames(); return submit(ans); } });
+      if (DEMO) window.__huntQ = q;
+    } else if (q.id === 'words') {
       my[key].place ||= {}; const pl = my[key].place;
       el.innerHTML = head + `<div class="vwords">${q.words.map(w => `<button class="vword ${my[key].sel === w ? 'sel' : ''} ${Object.values(pl).includes(w) ? 'placed' : ''}" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>
         <div class="vmeans">${q.defs.map((d, k) => `<button class="vmean ${pl[k] ? 'filled' : ''}" data-m="${k}"><span class="vslot">${esc(pl[k] || '?')}</span><span class="vdef">${esc(d)}</span></button>`).join('')}</div>
@@ -289,7 +307,7 @@ export function liveStudent({ code, band, onLeave }) {
       $$('[data-dn]', el).forEach(b => (b.onclick = () => mv(+b.dataset.dn, +b.dataset.dn + 1)));
       $('#bs').onclick = () => submit(o.slice());
     }
-    const bh = $('#bh'); if (bh) bh.onclick = async () => { my[key].hint = true; sfx('flip'); breakout(a, el); await send('bo-hint', i, {}); logRow({ unit: '2.6', activity: 'breakout', item_id: 'bo-' + q.id, kc: q.kc, outcome: 'hint', help: ['hint'] }); };
+    const bh = $('#bh'); if (bh) bh.onclick = async () => { my[key].hint = true; sfx('flip'); breakout(a, el); await send('bo-hint', i, {}); logRow({ unit: H.unit(q), activity: 'breakout', item_id: itemId, kc: q.kc, outcome: 'hint', help: ['hint'] }); };
   }
   // "Students choose": a card per team; tap your group's team (you can change until the race starts, unless the teacher
   // has moved you)
@@ -297,9 +315,9 @@ export function liveStudent({ code, band, onLeave }) {
     const my = loc(), byTeacher = a.moved && me in a.moved;
     const mine = !byTeacher && my.pick && Date.now() - my.pick.at < 6000 ? my.pick.t : st.teams[me];
     const who = a.who || {};
-    el.innerHTML = `<div class="nm-intro"><div class="nm-bigicon">🔐</div><h2>${mine == null ? 'Choose your team' : `You're in Team ${esc(LV.TEAM_NAMES[mine][1])}`}</h2>
+    el.innerHTML = `<div class="nm-intro"><div class="nm-bigicon">${LV.huntOf(a).icon}</div><h2>${mine == null ? 'Choose your team' : `You're in Team ${esc(LV.teamName(a, mine)[1])}`}</h2>
       <p>${byTeacher ? (mine == null ? 'Your teacher will put you in a team.' : 'Your teacher put you in this team.') : mine == null ? 'Sit with your group, then tap your group\'s team.' : 'You can change until the race starts.'}</p></div>
-      <div class="nm-teams">${Array.from({ length: a.teams }, (_, t) => { const [ic, nm] = LV.TEAM_NAMES[t], m = (who[t] || []);
+      <div class="nm-teams">${Array.from({ length: a.teams }, (_, t) => { const [ic, nm] = LV.teamName(a, t), m = (who[t] || []);
         return `<button class="nm-tcard ${t === mine ? 'sel' : ''}" data-team="${t}" ${byTeacher ? 'disabled' : ''}><span class="nm-tic">${ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || 'Nobody yet'}</span>${t === mine ? '<em>✔ Your team</em>' : ''}</button>`; }).join('')}</div>
       <p class="nm-wait">Waiting for the start<span class="dots"></span></p>`;
     $$('[data-team]', el).forEach(b => (b.onclick = async () => {
@@ -308,7 +326,7 @@ export function liveStudent({ code, band, onLeave }) {
       if (!(await send('bo-team', t, { t }))) { my.pick = null; chooseTeam(a, el); }
     }));
   }
-  const LVdigit = (a, t, i) => LV.vaultCode(a.seed, t)[i];
+  const LVdigit = (a, t, i) => LV.huntOf(a).code(a.seed, t)[i];
 
   join();
   return { stop };

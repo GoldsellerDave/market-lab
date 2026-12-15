@@ -3,13 +3,14 @@
 // the same activities from that state. Everything here is deterministic (seeded), so the console can rebuild a lesson
 // from its events after a reload, and every team or student gets the same question on every device.
 // Tested in tests/live.test.mjs.
-import { CONTENT, TRAPS } from './content.js?v=3c123bfc';
-import { SCENARIOS } from './u1s.js?v=3c123bfc';
-import { SCENARIOS2 } from './u2s.js?v=3c123bfc';
-import { genPed, PED_VOCAB } from './u26.js?v=3c123bfc';
-import { PED_SHAPES } from './peddia.js?v=3c123bfc';
-import { orderScore } from './bands.js?v=3c123bfc';
-import { markNumber, markShort } from './engine.js?v=3c123bfc';
+import { CONTENT, TRAPS } from './content.js?v=17bafd7d';
+import { SCENARIOS } from './u1s.js?v=17bafd7d';
+import { SCENARIOS2 } from './u2s.js?v=17bafd7d';
+import { genPed, PED_VOCAB } from './u26.js?v=17bafd7d';
+import { PED_SHAPES } from './peddia.js?v=17bafd7d';
+import { orderScore } from './bands.js?v=17bafd7d';
+import { markNumber, markShort } from './engine.js?v=17bafd7d';
+import * as XM from './hunt-xmas.js?v=17bafd7d';
 
 // ---------- seeds ----------
 export function seedOf(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
@@ -24,7 +25,8 @@ export const KINDS = {
   ask: { icon: '🎯', name: 'Cold call', note: 'Fair random picker, wait time, no opting out' },
   chain: { icon: '🔗', name: 'Chain building', note: 'Put the links of an economic chain in order' },
   peer: { icon: '🤝', name: 'Peer marking', note: 'Answer a Paper 2 question, then mark a classmate’s answer with the mark scheme' },
-  breakout: { icon: '🔐', name: 'Breakout: Night Market Elasticity Escape', note: 'Teams race through five stalls of PED puzzles to open the cash box (2.6)' }
+  breakout: { icon: '🔐', name: 'Breakout: Night Market Elasticity Escape', note: 'Teams race through five stalls of PED puzzles to open the cash box (2.6)' },
+  xmas: { icon: '🎄', name: 'The Grinch’s Christmas Treasure Hunt', note: 'Teams play eight North Pole games (Units 1–2) to find the letters that start Santa’s sleigh', as: 'breakout', hunt: 'xmas' }
 };
 
 // ---------- live quiz ----------
@@ -202,6 +204,21 @@ export function stationQ(i, seed) {
   let start = shuffleSeeded(set.map((_, k) => k), seed); if (start.every((v, k) => v === k)) start = start.slice().reverse();
   return { id: 'order', items: set, start, kc: ['ped-det'] };
 }
+// ---------- hunts: the same breakout engine with different stations, games and final lock ----------
+export const HUNTS = {
+  ped: { id: 'ped', icon: '🔐', title: 'Night Market Elasticity Escape', short: 'Night Market Escape', theme: 'nm', teams: null, stations: STATIONS,
+    final: { icon: '🔐', stall: 'Cash box', c: '#c9a227', lock: '🔒', open: '🔓', verb: 'opened the cash box', kind: 'digits' }, champions: 'Night Market champions',
+    story: 'The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code.', place: 'stall',
+    q: (i, seed) => stationQ(i, seed), check: (q, a) => checkStation(q, a), hint: q => HINTS[q.id], unit: () => '2.6',
+    code: (seed, t) => vaultCode(seed, t).split(''), finalOk: (c, seed, t) => String(c || '').replace(/\D/g, '') === vaultCode(seed, t) },
+  xmas: { id: 'xmas', icon: '🎄', title: 'The Grinch’s Christmas Treasure Hunt', short: 'Christmas Treasure Hunt', theme: 'xm', teams: XM.XMAS_TEAMS, stations: XM.XMAS_STATIONS,
+    final: XM.XMAS_FINAL, champions: 'North Pole champions', story: XM.XMAS_STORY, place: 'place',
+    q: XM.xmasQ, check: XM.xmasCheck, hint: q => q.hint, unit: q => q.unit, code: XM.xmasLetters, finalOk: XM.xmasFinalOk, clue: (seed, t) => XM.magicOf(seed, t)[1] }
+};
+export const huntOf = a => HUNTS[(a && a.hunt) || 'ped'] || HUNTS.ped;
+/** The chip label of an activity: [icon, name] (a breakout shows its hunt) */
+export const actLabel = a => (a && a.kind === 'breakout' ? [huntOf(a).icon, huntOf(a).title] : [KINDS[a.kind].icon, KINDS[a.kind].name]);
+export const teamName = (a, t) => (huntOf(a).teams || TEAM_NAMES)[t];
 /** Is a team's answer right? */
 export function checkStation(q, a) {
   if (!q || a == null) return false;
@@ -219,7 +236,7 @@ export const vaultCode = (actSeed, team) => STATIONS.map((_, i) => String(seedOf
  * current stall count; the first right one opens the next stall (and shows that stall's digit).
  */
 export function foldBreakout(act, events, teamOf) {
-  const teams = {};
+  const teams = {}, H = huntOf(act), N = H.stations.length;
   for (let t = 0; t < act.teams; t++) teams[t] = { stage: 0, digits: [], wrong: {}, hints: [], score: 0, done: null, vaultWrong: 0, solvedAt: {} };
   let finished = 0;
   for (const e of events) {
@@ -229,17 +246,18 @@ export function foldBreakout(act, events, teamOf) {
     const i = +e.item;
     if (e.kind === 'bo-hint') { if (i === T.stage && !T.hints.includes(i)) T.hints.push(i); continue; }
     if (e.kind === 'bo-vault') {
-      if (T.stage < STATIONS.length) continue;
-      if (String(e.payload.code || '').replace(/\D/g, '') === vaultCode(act.seed, t)) { T.done = e.at || e.id; T.rank = ++finished; T.score += FEES.rank[T.rank - 1] || 0; }
+      if (T.stage < N) continue;
+      if (H.finalOk(e.payload.code, act.seed, t)) { T.done = e.at || e.id; T.rank = ++finished; T.score += FEES.rank[T.rank - 1] || 0; }
       else T.vaultWrong++;
       continue;
     }
-    if (i !== T.stage || T.stage >= STATIONS.length) continue;
-    const q = stationQ(i, stationSeed(act.seed, t, i));
-    if (checkStation(q, e.payload.a)) {
-      const w = T.wrong[i] || 0, h = T.hints.includes(i) ? 1 : 0;
+    if (i !== T.stage || T.stage >= N) continue;
+    const q = H.q(i, stationSeed(act.seed, t, i));
+    if (H.check(q, e.payload.a)) {
+      // a game's own slips (wrong taps, extra tries) cost like wrong answers, at most 3
+      const miss = Math.min(3, Math.max(0, +((e.payload.a || {}).miss) || 0)), w = (T.wrong[i] || 0) + miss, h = T.hints.includes(i) ? 1 : 0;
       T.score += Math.max(FEES.floor, FEES.solve - FEES.wrong * w - FEES.hint * h);
-      T.digits.push(vaultCode(act.seed, t)[i]); T.solvedAt[i] = e.at || e.id; T.stage++;
+      T.digits.push(H.code(act.seed, t)[i]); T.solvedAt[i] = e.at || e.id; T.stage++;
     } else T.wrong[i] = (T.wrong[i] || 0) + 1;
   }
   for (const T of Object.values(teams)) T.score = Math.max(0, T.score - FEES.vaultWrong * T.vaultWrong);
@@ -286,7 +304,7 @@ export function addArrivals(teams, nTeams, uids, solo) {
 }
 /** A lane's icon and name: the team, or in solo the student's first name */
 export const AVATARS = ['🐱', '🐶', '🦊', '🐸', '🐵', '🐰', '🐨', '🐷', '🐮', '🐔', '🦄', '🐙', '🐢', '🦉', '🐹', '🐧', '🦋', '🐞'];
-export const laneLabel = (a, t) => (a.solo ? [AVATARS[t % AVATARS.length], ((a.who || {})[t] || [])[0] || 'Student'] : TEAM_NAMES[t]);
+export const laneLabel = (a, t) => (a.solo ? [AVATARS[t % AVATARS.length], ((a.who || {})[t] || [])[0] || 'Student'] : teamName(a, t));
 /** Final standings for the podium: lanes in race order with name, icon and points */
 export const standings = (a) => raceOrder(a).map(t => { const [icon, name] = laneLabel(a, t), p = (a.prog || {})[t] || {}; return { t, icon, name, pts: p.score || 0, done: !!p.done, stage: p.stage || 0 }; });
 /** Lanes in race order: escaped first (by place), then furthest stall, then points */

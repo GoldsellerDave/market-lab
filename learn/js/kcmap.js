@@ -2,10 +2,10 @@
 // Used for answers saved before the step log (ec_hist_steps rows carry item ids but no tags) and for the coarse
 // baseline map. New steps are tagged when they are logged (student.js), with the same rules. DATA-SPEC.md.
 // Raise KC_VERSION (js/eengine.js) whenever these rules change.
-import * as EM from './eengine.js?v=3c123bfc';
-import { ITEMS, P2_KC } from './content.js?v=3c123bfc';
-import { PED_BLOCK } from './u26.js?v=3c123bfc';
-export { KC_VERSION } from './eengine.js?v=3c123bfc';
+import * as EM from './eengine.js?v=17bafd7d';
+import { ITEMS, P2_KC } from './content.js?v=17bafd7d';
+import { PED_BLOCK } from './u26.js?v=17bafd7d';
+export { KC_VERSION } from './eengine.js?v=17bafd7d';
 
 // Items whose blocks cannot be read off their options: the PPC explorer, data response and the exam papers' written
 // questions (by what each question asks).
