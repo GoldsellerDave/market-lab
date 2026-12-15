@@ -1,10 +1,10 @@
-// The Grinch's Christmas Treasure Hunt: a live breakout over Units 1–2 (Cambridge 0455) in eight North Pole stages.
-// The Grinch has stolen the key to Santa's sleigh and hidden the letters of a magic word (an economics term) around the
+// Grumble's Christmas Treasure Hunt: a live breakout over Units 1–2 (Cambridge 0455) in eight North Pole stages.
+// Grumble the Snow Goblin has stolen the key to Santa's sleigh and hidden the letters of a magic word (an economics term) around the
 // North Pole. Each stage is a short game whose moves are the economics (a PPC slider, sorting factors, finding the
 // equilibrium price…); solving it reveals one letter. The team unscrambles the letters to start the sleigh.
 // Pure: no DOM. Questions are made from a seed, so every device in a team gets the same one and the teacher's console
 // can check answers. The games are drawn by js/xgames.js. Every stage carries its syllabus unit and knowledge components.
-import { markNumber } from './engine.js?v=17bafd7d';
+import { markNumber } from './engine.js?v=a9d28b44';
 
 const seedOf = s => { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 const rngOf = seed => { let x = (seed >>> 0) || 1; return () => ((x = Math.imul(x ^ (x >>> 15), 2246822507) ^ Math.imul(x ^ (x >>> 13), 3266489909), (x >>>= 0) / 4294967296)); };
@@ -16,15 +16,15 @@ export const XMAS_TEAMS = [['🦌', 'Reindeer'], ['⛄', 'Snowmen'], ['🧝', 'E
 export const XMAS_STATIONS = [
   { id: 'ppc', icon: '🎁', stall: 'Elf Workshop', task: 'Move the elves between toys and sleighs.', c: '#e5484d', game: 'Elf slider' },
   { id: 'drop', icon: '🦌', stall: 'Reindeer Stables', task: 'Drop each present down the right chimney: which factor of production is it?', c: '#c27c0e', game: 'Present drop' },
-  { id: 'riddle', icon: '✉️', stall: 'Post Office', task: 'Solve the Grinch’s riddles, one letter at a time, before the snowman melts.', c: '#0090ff', game: 'Riddle snowman' },
+  { id: 'riddle', icon: '✉️', stall: 'Post Office', task: 'Solve Grumble’s riddles, one letter at a time, before the snowman melts.', c: '#0090ff', game: 'Riddle snowman' },
   { id: 'price', icon: '☕', stall: 'Christmas Market', task: 'Find the price where no one queues and no cup goes cold.', c: '#8e4ec6', game: 'Set the price' },
   { id: 'shift', icon: '🌲', stall: 'Tree Farm', task: 'Shake the snow globe: which curve moves, and which way?', c: '#2b9a66', game: 'Snow globe' },
   { id: 'toyshop', icon: '🧸', stall: 'Toy Shop', task: 'Work out the price elasticity of demand and what happens to revenue.', c: '#d6409f', game: 'Toy shop' },
-  { id: 'mistake', icon: '🍪', stall: 'Gingerbread Bakery', task: 'The Grinch changed one line of the recipe. Find it and fix it.', c: '#f76b15', game: 'Spot the mistake' },
-  { id: 'cross', icon: '📚', stall: 'Santa’s Library', task: 'Finish the Grinch’s crossword of key words.', c: '#12a594', game: 'Crossword' }
+  { id: 'mistake', icon: '🍪', stall: 'Gingerbread Bakery', task: 'Grumble changed one line of the recipe. Find it and fix it.', c: '#f76b15', game: 'Spot the mistake' },
+  { id: 'cross', icon: '📚', stall: 'Santa’s Library', task: 'Finish Grumble’s crossword of key words.', c: '#12a594', game: 'Crossword' }
 ];
 export const XMAS_FINAL = { id: 'sleigh', icon: '🛷', stall: 'Santa’s sleigh', c: '#c9a227', lock: '🔒', open: '🛷', verb: 'started Santa’s sleigh', kind: 'word', prompt: 'Unscramble your letters into the magic word: tap them in order.' };
-export const XMAS_STORY = 'The Grinch has stolen the key to Santa’s sleigh! He hid the eight letters of a magic word around the North Pole. Solve a puzzle at each place to find a letter, then unscramble the word to start the sleigh.';
+export const XMAS_STORY = 'Grumble the Snow Goblin hates Christmas shopping, so he has stolen the key to Santa’s sleigh! He hid the eight letters of a magic word around the North Pole. Solve a puzzle at each place to find a letter, then unscramble the word to start the sleigh.';
 
 // ---------- the magic words (8 letters, one per stage) ----------
 export const MAGIC = [
@@ -56,7 +56,7 @@ function ppcQ(r) {
 }
 // ---------- 2 Reindeer Stables: factors of production (1.2) ----------
 export const FACTORS = [['land', '🌍 Land'], ['labour', '🧝 Labour'], ['capital', '🛠️ Capital'], ['enterprise', '💡 Enterprise']];
-const PRESENTS = [
+export const PRESENTS = [
   ['The snowy field under the workshop', 'land'], ['Trees in the forest used for wood', 'land'], ['Fresh water from a frozen lake', 'land'], ['Oil under the North Pole ice', 'land'],
   ['An elf’s hours of work', 'labour'], ['The skills of the toy painters', 'labour'], ['A delivery driver’s work', 'labour'], ['A teacher training new elves', 'labour'],
   ['A toy-making machine', 'capital'], ['The workshop building', 'capital'], ['Santa’s delivery sleigh', 'capital'], ['Hammers and paintbrushes', 'capital'],
@@ -130,7 +130,7 @@ function toyQ(r) {
   return { id: 'toyshop', good, P0, P1, Q0, Q1, ped, rev, unit: '2.6', kc: ['pct-change', 'ped-calc', 'ped-revenue'],
     hint: '% change = (new − old) ÷ old × 100. PED = % change in quantity demanded ÷ % change in price. Inelastic (between 0 and −1): price and revenue move the same way.' };
 }
-// ---------- 7 Gingerbread Bakery: spot the Grinch's mistake (Units 1–2) ----------
+// ---------- 7 Gingerbread Bakery: spot Grumble's mistake (Units 1–2) ----------
 export const MISTAKES = [
   { kc: ['supply-causes', 'price-chain'], unit: '2.3', lines: ['Cocoa is used to make hot chocolate.', 'When cocoa costs more, hot chocolate costs more to make.', 'So the demand for hot chocolate falls: the demand curve shifts left.', 'The price of hot chocolate rises.'], bad: 2,
     fixes: ['So the supply of hot chocolate falls: the supply curve shifts left.', 'So the supply of hot chocolate rises: the supply curve shifts right.', 'So the quantity demanded of hot chocolate rises.'], fix: 0 },
@@ -154,7 +154,7 @@ export const MISTAKES = [
 function mistakeQ(r) {
   const k = Math.floor(r() * MISTAKES.length), m = MISTAKES[k];
   return { id: 'mistake', set: k, lines: m.lines, bad: m.bad, fixes: m.fixes, fix: m.fix, unit: m.unit, kc: m.kc,
-    hint: 'Read each line and ask: is this what the textbook says? The Grinch changed exactly one line.' };
+    hint: 'Read each line and ask: is this what the textbook says? Grumble changed exactly one line.' };
 }
 // ---------- 8 Santa's Library: a crossword of key words (Units 1–2) ----------
 export const GLOSSARY = [

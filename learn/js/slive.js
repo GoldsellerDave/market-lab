@@ -1,15 +1,18 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=17bafd7d';
-import { $, $$, esc, view, toast } from './ui.js?v=17bafd7d';
-import * as LV from './live.js?v=17bafd7d';
-import * as L from './log.js?v=17bafd7d';
-import { kcFor } from './kcmap.js?v=17bafd7d';
-import { markShort } from './engine.js?v=17bafd7d';
-import * as FX from './fx.js?v=17bafd7d';
-import { renderGame, stopGames } from './xgames.js?v=17bafd7d';
-import { play } from './sound.js?v=17bafd7d';
+import { rpc, errText, token, DEMO } from './api.js?v=a9d28b44';
+import { $, $$, esc, view, toast } from './ui.js?v=a9d28b44';
+import * as LV from './live.js?v=a9d28b44';
+import * as L from './log.js?v=a9d28b44';
+import { kcFor } from './kcmap.js?v=a9d28b44';
+import { markShort } from './engine.js?v=a9d28b44';
+import * as FX from './fx.js?v=a9d28b44';
+import { renderGame, stopGames } from './xgames.js?v=a9d28b44';
+import * as XMd from './xmedia.js?v=a9d28b44';
+import { readLines } from './xmas-lines.js?v=a9d28b44';
+import { badge } from './xmap.js?v=a9d28b44';
+import { play } from './sound.js?v=a9d28b44';
 
 const LETTERS = 'ABCDEF';
 const MEDAL = ['🥇', '🥈', '🥉'];
@@ -254,7 +257,8 @@ export function liveStudent({ code, band, onLeave }) {
     const st0 = S[i], q = H.q(i, LV.stationSeed(a.seed, t, i)), key = 's' + i, itemId = `bo-${H.id === 'ped' ? '' : H.id + '-'}${q.id}`;
     my[key] ||= { tries: 0, t0: Date.now() };
     const hint = (p.hints || []).includes(i) || my[key].hint, solved = my[key].ok;
-    const head = banner + path + slots + `<div class="nm-stall ${enter ? 'enter' : ''}" id="nmstall" style="--c:${st0.c}"><div class="nm-awning"></div>
+    const art = H.id === 'xmas' && XMd.img(`stage-${q.id}`);
+    const head = banner + path + slots + `<div class="nm-stall ${enter ? 'enter' : ''} ${art ? 'art' : ''}" id="nmstall" style="--c:${st0.c}">${art ? `<div class="xm-art" style="background-image:url('${art}')"></div>` : ''}<div class="nm-awning"></div>
       <div class="nm-sign">${st0.icon} ${esc(st0.stall)} <small>${H.place === 'stall' ? 'Stall' : 'Stage'} ${i + 1} of ${S.length}</small></div><div class="nm-body"><p class="nm-task">${esc(st0.task)}</p>`;
     // After a right answer the stall is closed: no more buttons, just the digit and a wait for the next stall to open
     if (solved) {
@@ -267,7 +271,7 @@ export function liveStudent({ code, band, onLeave }) {
     const submit = async ans => {
       if (my[key].ok) return;
       const ok = H.check(q, ans); my[key].tries++;
-      logRow({ unit: H.unit(q), activity: 'breakout', item_id: itemId, item: { st: q.id, hunt: H.id }, kc: q.kc, attempt: my[key].tries, outcome: ok ? 'correct' : 'incorrect', response: JSON.stringify(ans).slice(0, 400), duration_ms: Date.now() - my[key].t0 });
+      logRow({ unit: H.unit(q), activity: 'breakout', item_id: itemId, item: { st: q.id, hunt: H.id }, kc: q.kc, attempt: my[key].tries, outcome: ok ? 'correct' : 'incorrect', response: JSON.stringify(ans).slice(0, 400), duration_ms: Date.now() - my[key].t0, help: my[key].read ? ['read-aloud'] : [] });
       my[key].ok = ok; my[key].msg = ok ? '' : `<div class="fb no"><b>Not yet. Try again (−${LV.FEES.wrong} 🪙).</b></div>`;
       const from = $('#bs') ? $('#bs').getBoundingClientRect() : null;
       if (ok) pending = { act: a.id, t, stage: i, kind: 'bo-answer', payload: { a: ans }, at: Date.now() };
@@ -278,7 +282,9 @@ export function liveStudent({ code, band, onLeave }) {
     };
     if (H.id !== 'ped') {
       // the Christmas games: a slip inside a game is not a wrong answer, so the box shows only checked answers' feedback
-      el.innerHTML = head + `<div id="xg" class="xg"></div>` + foot;
+      el.innerHTML = head + `<button class="alt small xm-read" id="bread" aria-label="Read the task aloud">🔊 Read aloud</button><div id="xg" class="xg"></div>` + foot;
+      // English support, not an economics hint: noted on the next answer's row (help: read-aloud), never as a hint row
+      $('#bread').onclick = () => { my[key].read = true; XMd.speak(readLines(q, my[key])); };
       renderGame(q, $('#xg'), { st: my[key], sfx, submit: ans => { stopGames(); return submit(ans); } });
       if (DEMO) window.__huntQ = q;
     } else if (q.id === 'words') {
@@ -318,7 +324,7 @@ export function liveStudent({ code, band, onLeave }) {
     el.innerHTML = `<div class="nm-intro"><div class="nm-bigicon">${LV.huntOf(a).icon}</div><h2>${mine == null ? 'Choose your team' : `You're in Team ${esc(LV.teamName(a, mine)[1])}`}</h2>
       <p>${byTeacher ? (mine == null ? 'Your teacher will put you in a team.' : 'Your teacher put you in this team.') : mine == null ? 'Sit with your group, then tap your group\'s team.' : 'You can change until the race starts.'}</p></div>
       <div class="nm-teams">${Array.from({ length: a.teams }, (_, t) => { const [ic, nm] = LV.teamName(a, t), m = (who[t] || []);
-        return `<button class="nm-tcard ${t === mine ? 'sel' : ''}" data-team="${t}" ${byTeacher ? 'disabled' : ''}><span class="nm-tic">${ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || 'Nobody yet'}</span>${t === mine ? '<em>✔ Your team</em>' : ''}</button>`; }).join('')}</div>
+        return `<button class="nm-tcard ${t === mine ? 'sel' : ''}" data-team="${t}" ${byTeacher ? 'disabled' : ''}><span class="nm-tic">${a.hunt === 'xmas' ? badge(a, t) : ic}</span><b>Team ${esc(nm)}</b><span class="nm-tmem">${m.map(esc).join(', ') || 'Nobody yet'}</span>${t === mine ? '<em>✔ Your team</em>' : ''}</button>`; }).join('')}</div>
       <p class="nm-wait">Waiting for the start<span class="dots"></span></p>`;
     $$('[data-team]', el).forEach(b => (b.onclick = async () => {
       const t = +b.dataset.team; if (t === mine) return;

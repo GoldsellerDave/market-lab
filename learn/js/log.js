@@ -2,8 +2,8 @@
 // Rows wait in a queue (kept in localStorage, so nothing is lost offline or before schema_steps.sql has been run) and go to
 // the server in batches of up to 100 through ec_log_steps. Logging never blocks or interrupts the student: every failure
 // is silent and the rows are tried again later.
-import { rpc, token } from './api.js?v=17bafd7d';
-import { KC_VERSION } from './eengine.js?v=17bafd7d';
+import { rpc, token } from './api.js?v=a9d28b44';
+import { KC_VERSION } from './eengine.js?v=a9d28b44';
 export { KC_VERSION };
 
 const QKEY = 'ecl:steps:queue', CAP = 1000, BATCH = 100;

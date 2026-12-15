@@ -3,14 +3,14 @@
 // the same activities from that state. Everything here is deterministic (seeded), so the console can rebuild a lesson
 // from its events after a reload, and every team or student gets the same question on every device.
 // Tested in tests/live.test.mjs.
-import { CONTENT, TRAPS } from './content.js?v=17bafd7d';
-import { SCENARIOS } from './u1s.js?v=17bafd7d';
-import { SCENARIOS2 } from './u2s.js?v=17bafd7d';
-import { genPed, PED_VOCAB } from './u26.js?v=17bafd7d';
-import { PED_SHAPES } from './peddia.js?v=17bafd7d';
-import { orderScore } from './bands.js?v=17bafd7d';
-import { markNumber, markShort } from './engine.js?v=17bafd7d';
-import * as XM from './hunt-xmas.js?v=17bafd7d';
+import { CONTENT, TRAPS } from './content.js?v=a9d28b44';
+import { SCENARIOS } from './u1s.js?v=a9d28b44';
+import { SCENARIOS2 } from './u2s.js?v=a9d28b44';
+import { genPed, PED_VOCAB } from './u26.js?v=a9d28b44';
+import { PED_SHAPES } from './peddia.js?v=a9d28b44';
+import { orderScore } from './bands.js?v=a9d28b44';
+import { markNumber, markShort } from './engine.js?v=a9d28b44';
+import * as XM from './hunt-xmas.js?v=a9d28b44';
 
 // ---------- seeds ----------
 export function seedOf(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
@@ -26,7 +26,7 @@ export const KINDS = {
   chain: { icon: '🔗', name: 'Chain building', note: 'Put the links of an economic chain in order' },
   peer: { icon: '🤝', name: 'Peer marking', note: 'Answer a Paper 2 question, then mark a classmate’s answer with the mark scheme' },
   breakout: { icon: '🔐', name: 'Breakout: Night Market Elasticity Escape', note: 'Teams race through five stalls of PED puzzles to open the cash box (2.6)' },
-  xmas: { icon: '🎄', name: 'The Grinch’s Christmas Treasure Hunt', note: 'Teams play eight North Pole games (Units 1–2) to find the letters that start Santa’s sleigh', as: 'breakout', hunt: 'xmas' }
+  xmas: { icon: '🎄', name: 'Grumble’s Christmas Treasure Hunt', note: 'Teams play eight North Pole games (Units 1–2) to find the letters that start Santa’s sleigh', as: 'breakout', hunt: 'xmas' }
 };
 
 // ---------- live quiz ----------
@@ -211,7 +211,7 @@ export const HUNTS = {
     story: 'The market manager locked the cash box! Solve a puzzle at each of five stalls to collect the five digits of the code.', place: 'stall',
     q: (i, seed) => stationQ(i, seed), check: (q, a) => checkStation(q, a), hint: q => HINTS[q.id], unit: () => '2.6',
     code: (seed, t) => vaultCode(seed, t).split(''), finalOk: (c, seed, t) => String(c || '').replace(/\D/g, '') === vaultCode(seed, t) },
-  xmas: { id: 'xmas', icon: '🎄', title: 'The Grinch’s Christmas Treasure Hunt', short: 'Christmas Treasure Hunt', theme: 'xm', teams: XM.XMAS_TEAMS, stations: XM.XMAS_STATIONS,
+  xmas: { id: 'xmas', icon: '🎄', title: 'Grumble’s Christmas Treasure Hunt', short: 'Christmas Treasure Hunt', theme: 'xm', teams: XM.XMAS_TEAMS, stations: XM.XMAS_STATIONS,
     final: XM.XMAS_FINAL, champions: 'North Pole champions', story: XM.XMAS_STORY, place: 'place',
     q: XM.xmasQ, check: XM.xmasCheck, hint: q => q.hint, unit: q => q.unit, code: XM.xmasLetters, finalOk: XM.xmasFinalOk, clue: (seed, t) => XM.magicOf(seed, t)[1] }
 };

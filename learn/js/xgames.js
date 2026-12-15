@@ -3,9 +3,9 @@
 // saved state for the stage (so a redraw carries on where they were), submit sends the finished answer (the console
 // checks it), wrong is true after a checked answer was not right. Each game's moves are the economics; slips inside a
 // game (wrong taps, extra tries, melted snowmen, letters shown) go in answer.miss and cost like wrong answers (max 3).
-import { esc } from './ui.js?v=17bafd7d';
-import * as FX from './fx.js?v=17bafd7d';
-import { FACTORS, RIDDLE_MAX, cellsOf } from './hunt-xmas.js?v=17bafd7d';
+import { esc } from './ui.js?v=a9d28b44';
+import * as FX from './fx.js?v=a9d28b44';
+import { FACTORS, RIDDLE_MAX, cellsOf } from './hunt-xmas.js?v=a9d28b44';
 
 let timers = [];
 /** Stop a running game's timers (called before every redraw) */
@@ -166,10 +166,10 @@ function toyshop(q, box, ctx) {
   $('#bs', box).onclick = () => { const v = String(st.ped || '').replace(/[−–]/g, '-').trim(); if (v && st.rev) submit({ ped: v, rev: st.rev }); };
 }
 
-// ---------- 🍪 Gingerbread Bakery: spot the Grinch's mistake ----------
+// ---------- 🍪 Gingerbread Bakery: spot Grumble's mistake ----------
 function mistake(q, box, ctx) {
   const { st, submit, sfx } = ctx;
-  box.innerHTML = `<div class="xg-recipe"><p class="xg-small">📜 The Grinch’s recipe card: tap the wrong line.</p>${q.lines.map((l, k) => `<button class="xg-line ${st.bad === k ? 'sel' : ''}" data-l="${k}"><b>${k + 1}</b>${esc(l)}</button>`).join('')}</div>
+  box.innerHTML = `<div class="xg-recipe"><p class="xg-small">📜 Grumble’s recipe card: tap the wrong line.</p>${q.lines.map((l, k) => `<button class="xg-line ${st.bad === k ? 'sel' : ''}" data-l="${k}"><b>${k + 1}</b>${esc(l)}</button>`).join('')}</div>
     ${st.bad != null ? `<p class="xg-q">Replace line ${st.bad + 1} with:</p><div class="choices">${q.fixes.map((f, k) => `<button class="choice ${st.fix === k ? 'sel' : ''}" data-f="${k}">${esc(f)}</button>`).join('')}</div>${check()}` : ''}`;
   $$('[data-l]', box).forEach(b => (b.onclick = () => { st.bad = +b.dataset.l; st.fix = null; sfx('flip'); mistake(q, box, ctx); }));
   $$('[data-f]', box).forEach(b => (b.onclick = () => { st.fix = +b.dataset.f; sfx('tap'); mistake(q, box, ctx); }));

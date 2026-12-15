@@ -191,12 +191,19 @@ with sync_playwright() as pw:
     for p in S: p.wait_for_selector('.nm-medal')
     names = P.inner_text('#pv'); ok(all(n in names for n in ('An', 'Tony', 'Mia')), 'solo: projector lanes show first names'); shot(P, 'projector-solo')
     ok('Student' in T.inner_text('#res') and 'finished (1)' in T.inner_text('#res'), 'solo: teacher table by student')
-    # ---- the Grinch's Christmas Treasure Hunt: one team plays all eight games and starts the sleigh
+    # ---- Grumble's Christmas Treasure Hunt: one team plays all eight games and starts the sleigh
     endact(); start('xmas', lambda: (T.select_option('#bt', '2'), T.select_option('#bmode', 'auto')))
     for p in S: p.wait_for_selector('.nm-teambar')
-    ok('Grinch' in S[0].inner_text('.nm-intro') and S[0].locator('.xm-lights').count() == 1, 'xmas: story and fairy lights on the phones')
-    P.wait_for_selector('.nm.xm'); T.click('[data-c="bgo"]')
+    try: S[0].wait_for_selector('.nm-intro', timeout=9000)
+    except Exception: print('XDEBUG', errors[:5], S[0].inner_text('main')[:400]); raise
+    ok('Grumble' in S[0].inner_text('.nm-intro') and S[0].locator('.xm-lights').count() == 1, 'xmas: story and fairy lights on the phones')
+    P.wait_for_selector('.nm.xm'); T.click('[data-c="bstory"]'); P.wait_for_selector('.xm-cut', timeout=9000)
+    ok('Grumble' in P.inner_text('.xm-cut') or 'North Pole' in P.inner_text('.xm-cut'), 'xmas: the story plays on the projector'); P.wait_for_timeout(1200); shot(P, 'xmas-story')
+    P.click('#xmskip'); P.wait_for_selector('.xm-cut', state='detached', timeout=5000)
+    T.click('[data-c="bgo"]'); P.wait_for_selector('.xm-map', timeout=9000)
+    ok(P.locator('.xm-spot').count() == 9 and P.locator('.xm-tok').count() == 2 and P.locator('.xm-score li').count() == 2, 'xmas: projector map with 9 places, 2 team tokens and a scoreboard')
     X = next(p for p in S if team_of(p) == 0)
+    X.wait_for_selector('#bread'); ok(X.locator('#bread').count() == 1, 'xmas: a read-aloud button on the stage')
     try: X.wait_for_selector('#xg')
     except Exception: print('DEBUG', errors[:3], X.inner_text('main')[:600]); raise
     P.wait_for_timeout(3600); shot(P, 'xmas-projector')

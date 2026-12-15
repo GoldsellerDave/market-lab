@@ -1,4 +1,4 @@
-// The Grinch's Christmas Treasure Hunt: every stage is solvable and checked, for many seeds and teams.
+// Grumble's Christmas Treasure Hunt: every stage is solvable and checked, for many seeds and teams.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as LV from '../js/live.js';

@@ -686,3 +686,48 @@ button.nm-tcard:not(:disabled):hover{border-color:#ffd36b}
 @keyframes xgdraw{from{opacity:0}to{opacity:1}}
 @keyframes xgflurry{from{transform:translateY(-10px);opacity:1}to{transform:translateY(80px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.xg-present{animation-duration:30s!important}.xm-lights span,.xm-snow{animation:none!important}}
+/* ---------- Christmas hunt media: the projector map, cut-scene, sleigh ride; phone stage art and read-aloud ---------- */
+.xm-headline{text-align:center}.xm-headline .nm-sub{margin-bottom:8px}
+.xm-mapwrap{display:grid;grid-template-columns:1fr minmax(240px,27%);gap:14px;align-items:start}
+.xm-map{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;border:2px solid rgba(255,255,255,.25);box-shadow:0 10px 40px #0008;
+  background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.35),transparent 40%),radial-gradient(ellipse at 80% 70%,rgba(160,200,255,.3),transparent 50%),linear-gradient(160deg,#dfeeff,#b8d3f5 55%,#9dc0ec)}
+.xm-map.pic{background-size:cover;background-position:center}
+.xm-map svg{position:absolute;inset:0;width:100%;height:100%}
+.xm-trail{fill:none;stroke:rgba(90,60,30,.35);stroke-width:2.6;stroke-linecap:round}.xm-trail2{fill:none;stroke:#fff;stroke-width:.7;stroke-dasharray:1.6 1.4;stroke-linecap:round;opacity:.95}
+.xm-spot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.xm-spot span{display:grid;place-items:center;width:3.4vw;height:3.4vw;min-width:34px;min-height:34px;border-radius:50%;background:#fff;border:3px solid var(--c);font-size:clamp(1rem,1.8vw,1.9rem);box-shadow:0 0 0 4px rgba(255,255,255,.4),0 4px 12px #0005}
+.xm-spot small{margin-top:3px;padding:1px 7px;border-radius:999px;background:rgba(10,25,50,.78);color:#fff;font-size:clamp(.55rem,.85vw,.85rem);font-weight:700;white-space:nowrap}
+.xm-spot.goal span{width:4.6vw;height:4.6vw;border-color:#ffd36b;box-shadow:0 0 0 5px rgba(255,211,107,.5),0 0 30px #ffd36b;animation:nmglow 1.6s ease-in-out infinite;--c:#ffd36b}
+.xm-tok{position:absolute;transform:translate(-50%,-128%);display:flex;flex-direction:column;align-items:center;z-index:3;transition:none}
+.xm-tok b{margin-top:-2px;padding:0 6px;border-radius:999px;background:#d62839;color:#fff;font-size:clamp(.55rem,.8vw,.8rem);white-space:nowrap;box-shadow:0 2px 6px #0006}
+.xm-bimg{width:3.2vw;height:3.2vw;min-width:30px;min-height:30px;border-radius:50%;border:3px solid #fff;object-fit:cover;box-shadow:0 4px 10px #0007;background:#fff}
+.xm-bemo{display:grid;place-items:center;width:3.2vw;height:3.2vw;min-width:30px;min-height:30px;border-radius:50%;background:#fff;border:3px solid #d62839;font-size:clamp(1rem,1.7vw,1.8rem);box-shadow:0 4px 10px #0007}
+.xm-tok.done .xm-bimg,.xm-tok.done .xm-bemo{border-color:#ffd36b;box-shadow:0 0 18px #ffd36b}
+.xm-tok i{display:none}
+.xm-bimg.sm,.xm-bemo.sm{width:30px;height:30px;min-width:0;min-height:0;font-size:1rem;border-width:2px}
+.xm-score{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.xm-score li{display:grid;grid-template-columns:30px 34px 1fr auto;grid-template-rows:auto auto;gap:0 8px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15)}
+.xm-score li.done{border-color:#ffd36b;background:rgba(255,211,107,.15)}
+.xm-rank{grid-row:span 2;font-size:1.2rem;text-align:center}.xm-score .xm-bimg,.xm-score .xm-bemo{grid-row:span 2}
+.xm-sn{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92em}.xm-let{grid-column:3;font-size:.8em;color:var(--muted)}.xm-score em{grid-row:1 / span 2;grid-column:4;font-style:normal;font-weight:800;color:#ffd36b}
+.lv-present .nm.xm-run{padding-bottom:30px}
+.nm-tic .xm-bimg{width:64px;height:64px}.lv-present .nm-tic .xm-bimg{width:96px;height:96px}
+.nm-sndbar{position:fixed;right:14px;bottom:14px;z-index:71;display:flex;gap:8px;align-items:center}
+.nm-sndbar .nm-sndbtn{position:static}.nm-sndbar #pmus{display:flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;background:#21173f;border:1.5px solid #ffd36b}
+.nm-sndbar #pmus[hidden]{display:none}.nm-sndbar #pvol{width:110px;accent-color:#ffd36b}.nm-sndbar #pmon{min-height:0;padding:2px 6px;border:0;background:none}.nm-sndbar #pmon.off{opacity:.4}
+.xm-cut{position:fixed;inset:0;z-index:80;background:#050b18;display:grid;place-items:center;cursor:pointer;animation:xmfadein .6s}
+.xm-cut.out{opacity:0;transition:opacity .6s}
+.xm-cutpic{position:absolute;inset:0;background-size:cover;background-position:center;animation:xmburns 14s ease-out forwards}
+.xm-cutemo{font-size:min(22vw,16rem);animation:xmburns 14s ease-out forwards;filter:drop-shadow(0 0 40px rgba(255,211,107,.5))}
+.xm-cutcap{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);width:min(90vw,1100px);margin:0;padding:18px 28px;border-radius:18px;background:rgba(5,11,24,.78);color:#fff;font:600 clamp(1.1rem,2.2vw,2.1rem)/1.35 var(--font-display);text-align:center;box-shadow:0 10px 40px #000a;animation:nmslide .8s}
+.xm-cutskip{position:absolute;top:18px;right:18px;background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}
+.xm-ride{position:absolute;left:-30vw;top:55vh;font-size:min(14vw,9rem);white-space:nowrap;animation:xmride 3.4s cubic-bezier(.4,.1,.5,1) forwards;filter:drop-shadow(0 0 24px rgba(255,211,107,.8))}
+.xm-ride span{display:inline-block;transform:scaleX(-1)}
+.nm-stall.art .nm-awning{margin-top:0}
+.xm-art{height:120px;margin:-14px -6px 0;border-radius:14px 14px 0 0;background-size:cover;background-position:center;border-bottom:3px solid var(--c)}
+.nm-stall.art .nm-awning{display:none}
+.xm-read{justify-self:center;margin:2px auto 0;display:block}
+@keyframes xmburns{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-1%,-1%)}}
+@keyframes xmfadein{from{opacity:0}to{opacity:1}}
+@keyframes xmride{0%{left:-30vw;top:62vh;transform:rotate(-8deg)}50%{top:30vh}100%{left:110vw;top:12vh;transform:rotate(-14deg)}}
+@media (max-width:900px){.xm-mapwrap{grid-template-columns:1fr}}
