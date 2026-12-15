@@ -1,7 +1,7 @@
 // Every spoken line of the Christmas hunt, in one place: the narrator on the projector, Grumble's taunts, and the
 // read-aloud text on students' devices. tools/make_xmas_media.py reads allLines() and makes one recording per line
 // (Google Chirp 3 HD voices); the app finds a recording by the text's hash (js/xmedia.js). Pure: no DOM.
-import { XMAS_STATIONS, XMAS_TEAMS, XMAS_STORY, RIDDLES, MISTAKES, SHIFT_STORIES, GLOSSARY, MAGIC, PRESENTS } from './hunt-xmas.js?v=873e22a5';
+import { XMAS_STATIONS, XMAS_TEAMS, XMAS_STORY, RIDDLES, MISTAKES, SHIFT_STORIES, GLOSSARY, MAGIC, PRESENTS } from './hunt-xmas.js?v=a9d28b44';
 
 /** The hash a recording is filed under: FNV-1a over the tidied text (the same in tools/make_xmas_media.py) */
 export const tidy = t => String(t || '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
@@ -28,7 +28,7 @@ export const NARR = {
 };
 // ---------- Grumble (a different, gravelly voice) ----------
 export const GRUMBLE = {
-  wrong: ['Ha! Wrong again!', 'Ho ho NO! Try again!', 'You will never find my letters!', 'Hee hee! Grumble wins!'],
+  wrong: ['Ha ha! Wrong again!', 'Ho ho NO! Try again!', 'You will never find my letters!', 'Hee hee! Grumble wins!'],
   found: ['Grr! They found another one!', 'Bah! Lucky guess!', 'Not my letters! Not my lovely letters!'],
   done: 'Nooo! The sleigh is flying! Bah, humbug… I mean, Merry Christmas.'
 };

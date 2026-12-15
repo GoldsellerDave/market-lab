@@ -1,6 +1,7 @@
 """Make the Christmas hunt's pictures, voices and music with Google's Gemini API, as static files (no live API calls).
 
-Usage:  GEMINI_API_KEY=... python3 learn/tools/make_xmas_media.py [voices] [images] [music] [--force]
+Usage:  python3 learn/tools/make_xmas_media.py voices --kokoro MODEL_DIR      (free, offline: Kokoro TTS)
+        GEMINI_API_KEY=... python3 learn/tools/make_xmas_media.py [voices] [images] [music] [--force]
    or:  python3 learn/tools/make_xmas_media.py --keyfile PATH voices images music
 The key is read from the environment or a file and never written anywhere. Files already made are kept (resume after a
 rate limit); --force makes them again. Needs ffmpeg and Pillow.
@@ -119,6 +120,26 @@ def make_voices(force):
         print(f"   voice {i + 1}/{len(L)} {x['voice']}: {x['text'][:60]}")
     print(f"voices: {done} new")
 
+# Free voices: Kokoro (kokoro-onnx), the open model Checkpoint Quest uses. MODEL_DIR holds kokoro-v1.0.onnx and
+# voices-v1.0.bin. Grumble is a lower, slower, gravelly take on a deep voice (pitch lowered, a little grit).
+KOKORO = {"narr": ("bm_fable", 0.95, None), "read": ("bf_emma", 0.82, None), "grumble": ("am_onyx", 0.92, 0.87)}
+def make_voices_kokoro(model_dir, force):
+    from kokoro_onnx import Kokoro; import soundfile as sf
+    k = Kokoro(f"{model_dir}/kokoro-v1.0.onnx", f"{model_dir}/voices-v1.0.bin")
+    os.makedirs(f"{OUT}/voice", exist_ok=True); L = lines(); done = 0
+    for i, x in enumerate(L):
+        out = f"{OUT}/voice/{x['key']}.mp3"
+        if os.path.exists(out) and not force: continue
+        voice, speed, pitch = KOKORO[x["voice"]]
+        text = x["text"].replace("…", "...").replace("—", ", ")
+        samples, sr = k.create(text, voice=voice, speed=speed, lang="en-gb" if voice.startswith("b") else "en-us")
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f: sf.write(f.name, samples, sr); src = f.name
+        fx = "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse"
+        if pitch: fx = f"asetrate={sr}*{pitch},aresample={sr},atempo={1 / pitch:.4f},acrusher=bits=12:mix=0.12,bass=g=4," + fx
+        ffmpeg(["-i", src, "-af", fx, "-ac", "1", "-b:a", "64k", out]); os.unlink(src); done += 1
+        if i % 20 == 0: print(f"   voice {i + 1}/{len(L)} {x['voice']}: {x['text'][:60]}")
+    print(f"voices (Kokoro): {done} new")
+
 def make_images(force, only=None):
     os.makedirs(f"{OUT}/img", exist_ok=True)
     for name, (ratio, size, prompt) in IMAGES.items():
@@ -151,7 +172,9 @@ def manifest():
     ls = lambda d, ext: sorted(f[: -len(ext)] for f in os.listdir(f"{OUT}/{d}") if f.endswith(ext)) if os.path.isdir(f"{OUT}/{d}") else []
     ver = lambda d, f: str(int(os.path.getmtime(f"{OUT}/{d}/{f}")) % 100000)
     keys = {x["key"] for x in lines()}
-    m = {"img": {n: rel("img", f"{n}.webp") + "?v=" + ver("img", f"{n}.webp") for n in ls("img", ".webp")},
+    imgs = {n: rel("img", f"{n}.svg") + "?v=" + ver("img", f"{n}.svg") for n in ls("img", ".svg")}
+    imgs.update({n: rel("img", f"{n}.webp") + "?v=" + ver("img", f"{n}.webp") for n in ls("img", ".webp")})   # a painted picture wins over a drawn one
+    m = {"img": imgs,
          "voice": {k: rel("voice", f"{k}.mp3") for k in ls("voice", ".mp3") if k in keys},
          "music": {n: rel("music", f"{n}.mp3") + "?v=" + ver("music", f"{n}.mp3") for n in ls("music", ".mp3")}}
     with open(os.path.join(LEARN, "js", "xmas-media.js"), "w") as f:
@@ -161,7 +184,11 @@ def manifest():
     print(f"manifest: {len(m['img'])} images, {len(m['voice'])} voices, {len(m['music'])} music")
 
 if __name__ == "__main__":
-    KEY = key(); force = "--force" in sys.argv; what = [a for a in sys.argv[1:] if a in ("voices", "images", "music")] or ["voices", "images", "music"]
+    force = "--force" in sys.argv
+    if "--manifest-only" in sys.argv: manifest(); sys.exit()
+    if "--kokoro" in sys.argv:
+        make_voices_kokoro(sys.argv[sys.argv.index("--kokoro") + 1], force); manifest(); sys.exit()
+    KEY = key(); what = [a for a in sys.argv[1:] if a in ("voices", "images", "music")] or ["voices", "images", "music"]
     only = [a[len("--only="):].split(",") for a in sys.argv if a.startswith("--only=")]
     try:
         if "voices" in what: make_voices(force)

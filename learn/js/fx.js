@@ -2,8 +2,8 @@
 // 3-2-1 countdown, smooth movement when a screen is redrawn (FLIP), and the animated leaderboard and podium.
 // No image or sound files: shapes are CSS and emoji, sounds are synthesised in sound.js. Motion is cut down for
 // people who ask for reduced motion. Effects are decoration only: nothing here changes a score or an answer.
-import { play } from './sound.js?v=873e22a5';
-import { esc } from './ui.js?v=873e22a5';
+import { play } from './sound.js?v=a9d28b44';
+import { esc } from './ui.js?v=a9d28b44';
 
 export const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLOURS = ['#FFD54A', '#FF6B6B', '#4FC3F7', '#F06292', '#81C784', '#FFB74D', '#B388FF'];

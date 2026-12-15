@@ -1,8 +1,8 @@
 // Pictures, voices and music for the Christmas hunt. Everything is optional: a missing file falls back to emoji art,
 // the device's own speech voice, or silence. Files are made once by tools/make_xmas_media.py (Google image, voice and
 // music models) and served as static files; nothing calls Google while a lesson runs.
-import { MEDIA } from './xmas-media.js?v=873e22a5';
-import { lineKey, tidy } from './xmas-lines.js?v=873e22a5';
+import { MEDIA } from './xmas-media.js?v=a9d28b44';
+import { lineKey, tidy } from './xmas-lines.js?v=a9d28b44';
 
 export const img = k => MEDIA.img[k] || null;
 export const hasVoice = t => !!MEDIA.voice[lineKey(t)];

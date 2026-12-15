@@ -194,6 +194,8 @@ with sync_playwright() as pw:
     # ---- Grumble's Christmas Treasure Hunt: one team plays all eight games and starts the sleigh
     endact(); start('xmas', lambda: (T.select_option('#bt', '2'), T.select_option('#bmode', 'auto')))
     for p in S: p.wait_for_selector('.nm-teambar')
+    try: S[0].wait_for_selector('.nm-intro', timeout=9000)
+    except Exception: print('XDEBUG', errors[:5], S[0].inner_text('main')[:400]); raise
     ok('Grumble' in S[0].inner_text('.nm-intro') and S[0].locator('.xm-lights').count() == 1, 'xmas: story and fairy lights on the phones')
     P.wait_for_selector('.nm.xm'); T.click('[data-c="bstory"]'); P.wait_for_selector('.xm-cut', timeout=9000)
     ok('Grumble' in P.inner_text('.xm-cut') or 'North Pole' in P.inner_text('.xm-cut'), 'xmas: the story plays on the projector'); P.wait_for_timeout(1200); shot(P, 'xmas-story')
