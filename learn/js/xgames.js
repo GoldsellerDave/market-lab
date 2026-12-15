@@ -3,9 +3,9 @@
 // saved state for the stage (so a redraw carries on where they were), submit sends the finished answer (the console
 // checks it), wrong is true after a checked answer was not right. Each game's moves are the economics; slips inside a
 // game (wrong taps, extra tries, melted snowmen, letters shown) go in answer.miss and cost like wrong answers (max 3).
-import { esc } from './ui.js?v=6786a9be';
-import * as FX from './fx.js?v=6786a9be';
-import { FACTORS, RIDDLE_MAX, cellsOf } from './hunt-xmas.js?v=6786a9be';
+import { esc } from './ui.js?v=873e22a5';
+import * as FX from './fx.js?v=873e22a5';
+import { FACTORS, RIDDLE_MAX, cellsOf } from './hunt-xmas.js?v=873e22a5';
 
 let timers = [];
 /** Stop a running game's timers (called before every redraw) */

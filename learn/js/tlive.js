@@ -2,16 +2,16 @@
 // The console owns the lesson: it reads students' events (ec_live_feed), folds them into results with js/live.js and
 // publishes the shared state (ec_live_set). The projector window and students' devices only render that state.
 // A reload rebuilds everything from the session's events (resume).
-import { rpc, errText, DEMO } from './api.js?v=6786a9be';
-import { $, $$, esc, view, toast, busy } from './ui.js?v=6786a9be';
-import * as LV from './live.js?v=6786a9be';
-import { UNITS } from './units.js?v=6786a9be';
-import { CONTENT } from './content.js?v=6786a9be';
-import * as FX from './fx.js?v=6786a9be';
-import * as SND from './sound.js?v=6786a9be';
-import * as XMd from './xmedia.js?v=6786a9be';
-import { mapHtml, badge } from './xmap.js?v=6786a9be';
-import { INTRO, NARR, GRUMBLE } from './xmas-lines.js?v=6786a9be';
+import { rpc, errText, DEMO } from './api.js?v=873e22a5';
+import { $, $$, esc, view, toast, busy } from './ui.js?v=873e22a5';
+import * as LV from './live.js?v=873e22a5';
+import { UNITS } from './units.js?v=873e22a5';
+import { CONTENT } from './content.js?v=873e22a5';
+import * as FX from './fx.js?v=873e22a5';
+import * as SND from './sound.js?v=873e22a5';
+import * as XMd from './xmedia.js?v=873e22a5';
+import { mapHtml, badge } from './xmap.js?v=873e22a5';
+import { INTRO, NARR, GRUMBLE } from './xmas-lines.js?v=873e22a5';
 
 const T_TICK = 1500;
 const PRESENT_S = 40;   // seen in the last 40 s = here

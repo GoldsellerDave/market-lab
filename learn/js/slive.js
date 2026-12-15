@@ -1,18 +1,18 @@
 // Student › Live lesson (#/live or #/live/<code>): join the class's live lesson and take part on this device.
 // The teacher's console publishes the state; this page polls it (ec_live_get), shows the current activity and sends
 // answers as events (ec_live_submit). Answers with a right answer are also logged to the step log (mode live).
-import { rpc, errText, token, DEMO } from './api.js?v=6786a9be';
-import { $, $$, esc, view, toast } from './ui.js?v=6786a9be';
-import * as LV from './live.js?v=6786a9be';
-import * as L from './log.js?v=6786a9be';
-import { kcFor } from './kcmap.js?v=6786a9be';
-import { markShort } from './engine.js?v=6786a9be';
-import * as FX from './fx.js?v=6786a9be';
-import { renderGame, stopGames } from './xgames.js?v=6786a9be';
-import * as XMd from './xmedia.js?v=6786a9be';
-import { readLines } from './xmas-lines.js?v=6786a9be';
-import { badge } from './xmap.js?v=6786a9be';
-import { play } from './sound.js?v=6786a9be';
+import { rpc, errText, token, DEMO } from './api.js?v=873e22a5';
+import { $, $$, esc, view, toast } from './ui.js?v=873e22a5';
+import * as LV from './live.js?v=873e22a5';
+import * as L from './log.js?v=873e22a5';
+import { kcFor } from './kcmap.js?v=873e22a5';
+import { markShort } from './engine.js?v=873e22a5';
+import * as FX from './fx.js?v=873e22a5';
+import { renderGame, stopGames } from './xgames.js?v=873e22a5';
+import * as XMd from './xmedia.js?v=873e22a5';
+import { readLines } from './xmas-lines.js?v=873e22a5';
+import { badge } from './xmap.js?v=873e22a5';
+import { play } from './sound.js?v=873e22a5';
 
 const LETTERS = 'ABCDEF';
 const MEDAL = ['🥇', '🥈', '🥉'];

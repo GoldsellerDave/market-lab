@@ -3,14 +3,14 @@
 // the same activities from that state. Everything here is deterministic (seeded), so the console can rebuild a lesson
 // from its events after a reload, and every team or student gets the same question on every device.
 // Tested in tests/live.test.mjs.
-import { CONTENT, TRAPS } from './content.js?v=6786a9be';
-import { SCENARIOS } from './u1s.js?v=6786a9be';
-import { SCENARIOS2 } from './u2s.js?v=6786a9be';
-import { genPed, PED_VOCAB } from './u26.js?v=6786a9be';
-import { PED_SHAPES } from './peddia.js?v=6786a9be';
-import { orderScore } from './bands.js?v=6786a9be';
-import { markNumber, markShort } from './engine.js?v=6786a9be';
-import * as XM from './hunt-xmas.js?v=6786a9be';
+import { CONTENT, TRAPS } from './content.js?v=873e22a5';
+import { SCENARIOS } from './u1s.js?v=873e22a5';
+import { SCENARIOS2 } from './u2s.js?v=873e22a5';
+import { genPed, PED_VOCAB } from './u26.js?v=873e22a5';
+import { PED_SHAPES } from './peddia.js?v=873e22a5';
+import { orderScore } from './bands.js?v=873e22a5';
+import { markNumber, markShort } from './engine.js?v=873e22a5';
+import * as XM from './hunt-xmas.js?v=873e22a5';
 
 // ---------- seeds ----------
 export function seedOf(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }

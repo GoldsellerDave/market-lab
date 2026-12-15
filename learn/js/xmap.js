@@ -1,9 +1,9 @@
 // The Christmas hunt on the projector: a North Pole map with a winding trail through the eight places to Santa's sleigh.
 // Each team's badge stands at the place it has reached and glides along the trail when it moves on (FLIP in
 // tlive.js, keyed by data-fk). A scoreboard beside the map keeps the race order. The map picture is optional.
-import { esc } from './ui.js?v=6786a9be';
-import * as LV from './live.js?v=6786a9be';
-import { img } from './xmedia.js?v=6786a9be';
+import { esc } from './ui.js?v=873e22a5';
+import * as LV from './live.js?v=873e22a5';
+import { img } from './xmedia.js?v=873e22a5';
 
 // Where the places are on the map, in % of its width and height (the picture is painted with open snow there)
 export const SPOTS = [[9, 80], [24, 62], [12, 40], [27, 20], [46, 34], [59, 14], [77, 24], [69, 55], [88, 78]];

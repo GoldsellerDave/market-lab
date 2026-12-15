@@ -4,7 +4,7 @@
 // equilibrium price…); solving it reveals one letter. The team unscrambles the letters to start the sleigh.
 // Pure: no DOM. Questions are made from a seed, so every device in a team gets the same one and the teacher's console
 // can check answers. The games are drawn by js/xgames.js. Every stage carries its syllabus unit and knowledge components.
-import { markNumber } from './engine.js?v=6786a9be';
+import { markNumber } from './engine.js?v=873e22a5';
 
 const seedOf = s => { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 const rngOf = seed => { let x = (seed >>> 0) || 1; return () => ((x = Math.imul(x ^ (x >>> 15), 2246822507) ^ Math.imul(x ^ (x >>> 13), 3266489909), (x >>>= 0) / 4294967296)); };
