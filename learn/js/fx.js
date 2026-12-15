@@ -2,8 +2,8 @@
 // 3-2-1 countdown, smooth movement when a screen is redrawn (FLIP), and the animated leaderboard and podium.
 // No image or sound files: shapes are CSS and emoji, sounds are synthesised in sound.js. Motion is cut down for
 // people who ask for reduced motion. Effects are decoration only: nothing here changes a score or an answer.
-import { play } from './sound.js?v=17bafd7d';
-import { esc } from './ui.js?v=17bafd7d';
+import { play } from './sound.js?v=6786a9be';
+import { esc } from './ui.js?v=6786a9be';
 
 export const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLOURS = ['#FFD54A', '#FF6B6B', '#4FC3F7', '#F06292', '#81C784', '#FFB74D', '#B388FF'];
@@ -173,3 +173,9 @@ export const lanterns = (n = 9) => `<div class="nm-lanterns" aria-hidden="true">
 export const lights = (n = 12) => `<div class="xm-lights" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span style="--i:${i};--c:${['#ff4d4d', '#ffd36b', '#4ade80', '#4fc3f7', '#f06292'][i % 5]}"></span>`).join('')}</div><div class="xm-snow" aria-hidden="true"></div>`;
 /** The decoration for a theme: lanterns (night market) or lights and snow (Christmas) */
 export const deco = (theme = 'nm', n = 9) => (theme === 'xm' ? lights(Math.round(n * 1.4)) : lanterns(n));
+/** Santa's sleigh with its reindeer flies across the screen, leaving a trail of sparkles */
+export function sleighRide() {
+  const el = document.createElement('div'); el.className = 'xm-ride'; el.innerHTML = '<span>🦌🦌🛷</span>'; layer().appendChild(el);
+  if (!reduced()) { let k = 0; const iv = setInterval(() => { const r = el.getBoundingClientRect(); if (r.width) add({ kind: 'spark', x: r.left + r.width * 0.85, y: r.top + r.height / 2, vx: (Math.random() - .5) * 1.5, vy: Math.random() * 1.5, grav: .03, w: 2 + Math.random() * 2, c: ['#FFD54A', '#fff', '#4FC3F7'][k % 3], life: 50 }); run(); if (++k > 70) clearInterval(iv); }, 45); }
+  setTimeout(() => el.remove(), 3600);
+}

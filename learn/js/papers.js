@@ -3,12 +3,12 @@
 // key words if AI is not available). A timer runs (it never cuts a student off), and the score is saved at the end.
 // Content: px1.js (Section 1) and px2.js (Section 2). Unit ids '1.P' and '2.P'; activities p1a, p1b, p2a, p2b.
 // The student app (student.js) passes in `ctx`: its helpers and the signed-in student.
-import { PAPERS1 } from './px1.js?v=17bafd7d';
-import { PAPERS2 } from './px2.js?v=17bafd7d';
-import { $, $$, esc, view, toast } from './ui.js?v=17bafd7d';
-import * as E from './engine.js?v=17bafd7d';
-import { createPPC } from './ppc.js?v=17bafd7d';
-import { UNITS } from './units.js?v=17bafd7d';
+import { PAPERS1 } from './px1.js?v=6786a9be';
+import { PAPERS2 } from './px2.js?v=6786a9be';
+import { $, $$, esc, view, toast } from './ui.js?v=6786a9be';
+import * as E from './engine.js?v=6786a9be';
+import { createPPC } from './ppc.js?v=6786a9be';
+import { UNITS } from './units.js?v=6786a9be';
 
 export const PAPERS = { '1.P': PAPERS1, '2.P': PAPERS2 };
 export const PAPER_KEYS = ['p1a', 'p1b', 'p2a', 'p2b'];

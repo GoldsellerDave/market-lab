@@ -191,10 +191,10 @@ with sync_playwright() as pw:
     for p in S: p.wait_for_selector('.nm-medal')
     names = P.inner_text('#pv'); ok(all(n in names for n in ('An', 'Tony', 'Mia')), 'solo: projector lanes show first names'); shot(P, 'projector-solo')
     ok('Student' in T.inner_text('#res') and 'finished (1)' in T.inner_text('#res'), 'solo: teacher table by student')
-    # ---- the Grinch's Christmas Treasure Hunt: one team plays all eight games and starts the sleigh
+    # ---- Grumble's Christmas Treasure Hunt: one team plays all eight games and starts the sleigh
     endact(); start('xmas', lambda: (T.select_option('#bt', '2'), T.select_option('#bmode', 'auto')))
     for p in S: p.wait_for_selector('.nm-teambar')
-    ok('Grinch' in S[0].inner_text('.nm-intro') and S[0].locator('.xm-lights').count() == 1, 'xmas: story and fairy lights on the phones')
+    ok('Grumble' in S[0].inner_text('.nm-intro') and S[0].locator('.xm-lights').count() == 1, 'xmas: story and fairy lights on the phones')
     P.wait_for_selector('.nm.xm'); T.click('[data-c="bgo"]')
     X = next(p for p in S if team_of(p) == 0)
     try: X.wait_for_selector('#xg')
