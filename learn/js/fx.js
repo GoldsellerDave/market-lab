@@ -2,8 +2,8 @@
 // 3-2-1 countdown, smooth movement when a screen is redrawn (FLIP), and the animated leaderboard and podium.
 // No image or sound files: shapes are CSS and emoji, sounds are synthesised in sound.js. Motion is cut down for
 // people who ask for reduced motion. Effects are decoration only: nothing here changes a score or an answer.
-import { play } from './sound.js?v=3c123bfc';
-import { esc } from './ui.js?v=3c123bfc';
+import { play } from './sound.js?v=17bafd7d';
+import { esc } from './ui.js?v=17bafd7d';
 
 export const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLOURS = ['#FFD54A', '#FF6B6B', '#4FC3F7', '#F06292', '#81C784', '#FFB74D', '#B388FF'];
@@ -168,3 +168,8 @@ export function podiumShow() {
 }
 /** A night-market string of lanterns for the top of a screen */
 export const lanterns = (n = 9) => `<div class="nm-lanterns" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span style="--i:${i}">🏮</span>`).join('')}</div>`;
+
+/** Christmas fairy lights for the top of a screen */
+export const lights = (n = 12) => `<div class="xm-lights" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span style="--i:${i};--c:${['#ff4d4d', '#ffd36b', '#4ade80', '#4fc3f7', '#f06292'][i % 5]}"></span>`).join('')}</div><div class="xm-snow" aria-hidden="true"></div>`;
+/** The decoration for a theme: lanterns (night market) or lights and snow (Christmas) */
+export const deco = (theme = 'nm', n = 9) => (theme === 'xm' ? lights(Math.round(n * 1.4)) : lanterns(n));

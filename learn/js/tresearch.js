@@ -2,11 +2,11 @@
 // ec_admin_steps a page of students at a time, then shows it the way CMU DataShop would: overview, learning curves,
 // item statistics, mastery (BKT), skill-map comparison (AFM) and a DataShop export file. Students appear only as
 // anonymous ids. Everything is computed in the browser; nothing is sent anywhere.
-import { rpc, errText } from './api.js?v=3c123bfc';
-import { $, $$, esc, view, busy } from './ui.js?v=3c123bfc';
-import * as R from './research.js?v=3c123bfc';
-import { kcFor, coarse, unitOfKc } from './kcmap.js?v=3c123bfc';
-import * as EM from './eengine.js?v=3c123bfc';
+import { rpc, errText } from './api.js?v=17bafd7d';
+import { $, $$, esc, view, busy } from './ui.js?v=17bafd7d';
+import * as R from './research.js?v=17bafd7d';
+import { kcFor, coarse, unitOfKc } from './kcmap.js?v=17bafd7d';
+import * as EM from './eengine.js?v=17bafd7d';
 
 const kcName = k => (EM.EBLOCKS[k] ? EM.EBLOCKS[k].name : k === 'eng-reading' ? 'English reading (baseline)' : k);
 const pc = x => (x == null ? '–' : Math.round(100 * x) + '%');
